@@ -30,19 +30,23 @@ let renderer,scene,camera,sun,hemi,moon,stars,skyDome,water,neonLight;
 const colliders=[],interactables=[],doors=[],props=[],messItems=[],lampGlows=[];
 let started=false,quality=1;
 window.G3D={ready:false};
-try{ init(); }catch(err){ console.error("3D init failed",err); fallback2D(); }
-
-function fallback2D(){
+let lowQuality=false;
+try{ init(); }catch(err){
+  console.error("[Nadia3D] init failed, retrying low quality",err);
+  try{ lowQuality=true; const gl=$("gl"); if(gl)gl.innerHTML=""; init(); }
+  catch(err2){ console.error("[Nadia3D] init failed again",err2); fallback2D(err2); }
+}
+function fallback2D(err){
   const sc=$("scene"); if(sc)sc.classList.remove("legacy");
   const gl=$("gl"); if(gl)gl.style.display="none";
-  if(window.NADIA)N().toast("3d się nie załadowało — gram w trybie 2d");
+  if(window.NADIA)N().toast("3d się nie załadowało — gram w trybie 2d"+(err&&err.message?" ("+String(err.message).slice(0,80)+")":""));
 }
 function init(){
   const wrap=$("gl");
-  renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:"high-performance"});
-  renderer.setPixelRatio(Math.min(devicePixelRatio,isTouch?1.6:2));
+  renderer=new THREE.WebGLRenderer({antialias:!lowQuality,powerPreference:"high-performance",failIfMajorPerformanceCaveat:false});
+  renderer.setPixelRatio(Math.min(devicePixelRatio,lowQuality?1:(isTouch?1.6:2)));
   renderer.setSize(innerWidth,innerHeight);
-  renderer.shadowMap.enabled=true;
+  renderer.shadowMap.enabled=!lowQuality;
   renderer.shadowMap.type=THREE.PCFSoftShadowMap;
   renderer.outputColorSpace=THREE.SRGBColorSpace;
   renderer.toneMapping=THREE.ACESFilmicToneMapping;
