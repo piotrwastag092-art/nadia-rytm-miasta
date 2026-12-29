@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <title>Nadia: Rytm Miasta</title>
-<meta name="description" content="Nadia: Rytm Miasta — free-roam gra o tancerce i instruktorce hip-hopu z Warszawy. Makijaż, zajęcia w szkole tańca Artia i wolny świat.">
+<meta name="description" content="Nadia: Rytm Miasta v3 — symulator życia tancerki z Warszawy: duży wolny świat, makijaż, praca w Artii, przyjaciółki, telefon, mieszkanie i kariera.">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -14,7 +14,7 @@
   <div class="start-card">
     <div class="start-notes">♪ ♫ ♪</div>
     <h1>Nadia<span>: Rytm Miasta</span></h1>
-    <p class="tagline">Wolny świat tancerki z Warszawy. Zrób makijaż, poprowadź zajęcia hip-hopu dla dzieci w szkole tańca <b>Artia</b>, zarabiaj, kupuj kosmetyki i spotykaj znajomych — w swoim tempie, bez pośpiechu.</p>
+    <p class="tagline">Symulator życia tancerki z Warszawy: duży wolny świat, potrzeby i rutyna dnia, makijaż, praca i kariera w szkole tańca <b>Artia</b>, przyjaciółki, Piotrek, telefon, mieszkanie z kotem i wielki pokaz za 7 dni.</p>
     <div class="controls-box">
       <h2>Sterowanie</h2>
       <ul>
@@ -23,6 +23,7 @@
         <li><kbd>Shift</kbd> — bieg</li>
         <li>Na telefonie: przyciski na ekranie</li>
         <li>Na zajęciach: <kbd>←</kbd><kbd>↓</kbd><kbd>↑</kbd><kbd>→</kbd> albo <kbd>D</kbd><kbd>F</kbd><kbd>J</kbd><kbd>K</kbd> w rytm muzyki</li>
+        <li><kbd>P</kbd> — telefon · <kbd>M</kbd> — minimapa · <kbd>H</kbd> — pomoc</li>
       </ul>
     </div>
     <button id="startBtn" class="big-btn">▶ &nbsp;Zagraj</button>
@@ -40,6 +41,8 @@
     <div class="hud-left">
       <div class="hud-pill" id="hudClock">🕐 09:00 · Dzień 1</div>
       <div class="hud-pill" id="hudMoney">💰 120 zł</div>
+      <div class="hud-pill" id="hudLevel">⭐ Poz. 1</div>
+      <div class="hud-pill" id="hudWeather">☀️</div>
       <div class="hud-pill energy-pill">
         <span>⚡</span>
         <div class="energy-bar"><div id="energyFill"></div></div>
@@ -47,12 +50,18 @@
     </div>
     <div class="hud-right">
       <button class="hud-btn" id="questsBtn" title="Zadania">📋 Zadania</button>
+      <button class="hud-btn" id="phoneBtn" title="Telefon (P)">📱 Telefon</button>
       <button class="hud-btn" id="lookBtn" title="Wygląd Nadii">💄 Wygląd</button>
+      <button class="hud-btn" id="soundBtn" title="Dźwięk wł./wył.">🔊</button>
+      <button class="hud-btn" id="helpBtn" title="Pomoc (H)">❓</button>
       <button class="hud-btn" id="saveBtn" title="Zapisz grę">💾</button>
     </div>
   </div>
 
   <div id="questTracker"></div>
+  <div id="needsBox"></div>
+  <canvas id="minimap" width="220" height="150"></canvas>
+  <div id="districtLabel"></div>
   <div id="prompt" hidden></div>
   <div id="toast" hidden></div>
 
@@ -65,9 +74,13 @@
 
   <!-- Dialog -->
   <div id="dialogBox" hidden>
-    <div id="dialogName"></div>
-    <div id="dialogText"></div>
-    <button id="dialogNext" class="big-btn small">Dalej ▸</button>
+    <canvas id="dialogPortrait" width="150" height="180"></canvas>
+    <div class="dialog-main">
+      <div id="dialogName"></div>
+      <div id="dialogText"></div>
+      <div id="dialogChoices"></div>
+      <button id="dialogNext" class="big-btn small">Dalej ▸</button>
+    </div>
   </div>
 
   <!-- Studio makijażu / personalizacja -->
@@ -81,6 +94,11 @@
           <button id="resetLookBtn" class="big-btn small secondary">↺ Reset</button>
         </div>
         <p class="tiny" id="lookScore"></p>
+        <div class="preview-actions">
+          <button id="saveLookBtn" class="big-btn small secondary">💾 Zapisz look</button>
+          <button id="presetLookBtn" class="big-btn small secondary">📸 Looki ze zdjęć</button>
+        </div>
+        <div id="savedLooks"></div>
       </div>
       <div class="makeup-options" id="makeupOptions"></div>
     </div>
@@ -102,10 +120,35 @@
     <div id="actionButtons"></div>
   </div>
 
+  <!-- Telefon -->
+  <div id="phonePanel" class="panel" hidden>
+    <div class="panel-head"><h2>📱 Telefon Nadii</h2><button class="close-btn" data-close="phonePanel">✕</button></div>
+    <div class="phone-tabs">
+      <button data-tab="msgs" class="chip selected">💬 Wiadomości</button>
+      <button data-tab="social" class="chip">📸 Social</button>
+      <button data-tab="calendar" class="chip">🗓️ Kalendarz</button>
+      <button data-tab="bank" class="chip">🏦 Bank</button>
+      <button data-tab="stats" class="chip">🏆 Statystyki</button>
+    </div>
+    <div id="phoneContent"></div>
+  </div>
+
+  <!-- Pomoc -->
+  <div id="helpPanel" class="panel" hidden>
+    <div class="panel-head"><h2>❓ Jak grać — symulator życia Nadii</h2><button class="close-btn" data-close="helpPanel">✕</button></div>
+    <div id="helpContent"></div>
+  </div>
+
+  <!-- Mini-gra makijażu na czas -->
+  <div id="clientPanel" class="panel wide" hidden>
+    <div class="panel-head"><h2>💄 Klientka na makijaż</h2><button class="close-btn" data-close="clientPanel">✕</button></div>
+    <div id="clientContent"></div>
+  </div>
+
   <!-- Mini-gra rytmiczna: zajęcia w Artii -->
   <div id="rhythmPanel" hidden>
     <div class="rhythm-head">
-      <h2>🎧 Zajęcia hip-hop w Artii</h2>
+      <h2 id="rhythmTitle">🎧 Zajęcia hip-hop w Artii</h2>
       <div id="rhythmStats">Punkty: 0 · Combo: 0</div>
     </div>
     <p id="rhythmKids">Dzieci czekają na rozgrzewkę…</p>
