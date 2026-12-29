@@ -626,7 +626,7 @@ function buildDetailedProps(){
     [-129.75,0.62,-3.4],[-126.25,0.62,-3.4],[-128.9,0.78,-3.5],[-127.1,0.78,-3.5]]});
   placeModel("throw_pillows_01",-128.7,-3.45,0.3,0.85,{y:0.52});
   placeModel("kenney-pillowBlue",-127.2,-3.5,-0.4,0.5,{y:0.55});
-  placeModel("modern_coffee_table_01",-128,-1.2,Math.PI/2,1.7,{hide:[[-128,0.42,-1.2]]});
+  placeModel("modern_coffee_table_01",-128,-1.2,Math.PI/2,1.15,{hide:[[-128,0.42,-1.2]]});
   placeModel("kenney-cabinetTelevisionDoors",-128,2.95,Math.PI,2.7);
   placeModel("television_02",-126.2,2.9,Math.PI+0.5,0.75,{y:0.62});
   placeModel("kenney-speaker",-129.9,2.9,Math.PI,0.42,{y:0.62});
@@ -639,7 +639,7 @@ function buildDetailedProps(){
   placeModel("hanging_picture_frame_01",-130,10.82,Math.PI,0.85,{y:1.35,shadow:false});
   placeModel("hanging_picture_frame_01",-126,10.82,Math.PI,0.7,{y:1.5,shadow:false});
   placeModel("wall_clock",-124,10.85,Math.PI,0.5,{y:2.05,shadow:false});
-  placeModel("modern_ceiling_lamp_01",-128,0,0,0.65,{y:2.28,shadow:false});
+  placeModel("modern_ceiling_lamp_01",-128,0,0,0.45,{y:2.55,shadow:false});
   placeModel("kenney-lampRoundFloor",-130.6,-4.6,0,0.55);
   placeModel("kenney-coatRackStanding",-111.2,2.2,0,0.65);
   placeModel("kenney-rugRound",-124.5,8.6,0,1.5,{y:0.02,shadow:false});
