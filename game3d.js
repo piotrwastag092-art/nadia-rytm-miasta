@@ -331,10 +331,12 @@ function buildCharacter(who){
     wanderT:0,target:null,spriteSet:who==="nadia"?"nadia-09":who,
     spritePose:"",spriteFlip:1,height:CHAR_HEIGHT[who]||1.7};
   const geo=new THREE.PlaneGeometry(1,1);geo.translate(0,0.5,0);
-  C.spriteMat=new THREE.MeshStandardMaterial({transparent:true,alphaTest:0.35,
-    side:THREE.DoubleSide,roughness:0.95,metalness:0});
+  C.spriteMat=new THREE.MeshBasicMaterial({transparent:true,alphaTest:0.08,
+    side:THREE.DoubleSide});
   C.sprite=new THREE.Mesh(geo,C.spriteMat);
   C.sprite.castShadow=false;C.sprite.receiveShadow=false;
+  C.sprite.frustumCulled=false;C.sprite.renderOrder=5;
+  C.sprite.scale.set(C.height*0.37,C.height,1);
   root.add(C.sprite);
   C.contactShadow=new THREE.Mesh(new THREE.CircleGeometry(0.34,24),
     new THREE.MeshBasicMaterial({color:0x000000,transparent:true,opacity:0.30,depthWrite:false}));
