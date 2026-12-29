@@ -116,3 +116,72 @@ button.big.ghost{background:rgba(255,255,255,.13);box-shadow:none}
   #dlgText{font-size:16px}
   #startBox h1{font-size:46px}
 }
+/* ===== v5 interaktywna nadia ===== */
+#charImg{right:auto;left:58%;height:86%;cursor:pointer;will-change:left,transform}
+#charImg2{left:8%;height:80%;will-change:left,transform}
+#charImg.walking,#charImg2.walking{animation:walkBob .38s ease-in-out infinite}
+#charImg.act-dance{animation:danceMove .5s ease-in-out infinite}
+#charImg.act-clean{animation:cleanMove .45s ease-in-out infinite}
+#charImg.act-sleep{animation:sleepMove 2.4s ease-in-out infinite;filter:brightness(.8)}
+#charImg.act-shower{animation:showerMove 1s ease-in-out infinite}
+#charImg.act-cook,#charImg.act-makeup,#charImg.act-cat,#charImg.act-talk{animation:gesture 1.1s ease-in-out infinite}
+@keyframes walkBob{0%,100%{margin-bottom:0}50%{margin-bottom:14px}}
+@keyframes danceMove{0%,100%{transform:translateY(0) rotate(-2deg)}50%{transform:translateY(-22px) rotate(2deg)}}
+@keyframes cleanMove{0%,100%{transform:rotate(0)}50%{transform:rotate(-3deg) translateY(8px)}}
+@keyframes sleepMove{0%,100%{transform:translateY(0) scale(.995)}50%{transform:translateY(-4px) scale(1.005)}}
+@keyframes showerMove{0%,100%{transform:rotate(-1deg)}50%{transform:rotate(1.5deg)}}
+@keyframes gesture{0%,100%{transform:translateY(0) rotate(0)}50%{transform:translateY(-8px) rotate(-1.2deg)}}
+.charShadow{position:absolute;bottom:1.5%;width:190px;height:30px;margin-left:-95px;border-radius:50%;
+  background:radial-gradient(ellipse,rgba(0,0,0,.55),transparent 70%);pointer-events:none;z-index:2}
+#messLayer{position:absolute;inset:0;pointer-events:none;z-index:3}
+.messItem{position:absolute;font-size:34px;filter:drop-shadow(0 6px 8px rgba(0,0,0,.6));transition:opacity .8s,transform .8s}
+.messItem.gone{opacity:0;transform:translateY(-26px) scale(.4) rotate(30deg)}
+#hotspots{position:absolute;inset:0;z-index:6}
+.hotspot{position:absolute;transform:translate(-50%,-50%);background:rgba(20,10,36,.55);border:2px solid rgba(255,209,102,.85);
+  border-radius:999px;padding:7px 13px;font-size:14px;font-weight:800;backdrop-filter:blur(4px);
+  box-shadow:0 0 0 0 rgba(255,209,102,.6);animation:pulse 2s infinite;white-space:nowrap}
+.hotspot:hover{background:rgba(255,79,163,.85);transform:translate(-50%,-50%) scale(1.08)}
+@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(255,209,102,.55)}70%{box-shadow:0 0 0 14px rgba(255,209,102,0)}100%{box-shadow:0 0 0 0 rgba(255,209,102,0)}}
+#fxLayer{position:absolute;inset:0;pointer-events:none;z-index:8;overflow:hidden}
+.fx{position:absolute;font-size:26px;animation:fxFloat 1.6s ease-out forwards;pointer-events:none}
+@keyframes fxFloat{0%{opacity:0;transform:translateY(10px) scale(.6)}25%{opacity:1}100%{opacity:0;transform:translateY(-90px) scale(1.25) rotate(12deg)}}
+.fx.drop{animation:fxDrop .9s linear forwards}
+@keyframes fxDrop{0%{opacity:0;transform:translateY(-30px)}30%{opacity:1}100%{opacity:0;transform:translateY(120px)}}
+#bubble{position:absolute;z-index:9;background:#fff;color:#241145;border-radius:18px;padding:9px 15px;font-weight:800;
+  font-size:15px;max-width:260px;transform:translate(-50%,-100%);box-shadow:0 10px 30px rgba(0,0,0,.45);pointer-events:none}
+#bubble:after{content:"";position:absolute;left:50%;bottom:-9px;transform:translateX(-50%);
+  border:10px solid transparent;border-top-color:#fff;border-bottom:0}
+#cleanBar{position:absolute;left:50%;bottom:86px;transform:translateX(-50%);z-index:16;display:flex;align-items:center;gap:9px;
+  background:var(--card);border:1px solid rgba(255,255,255,.2);border-radius:999px;padding:8px 16px;font-weight:800;font-size:14px}
+#cleanBar .bar{width:170px;height:11px;background:rgba(255,255,255,.16);border-radius:6px;overflow:hidden}
+#cleanFill{height:100%;background:linear-gradient(90deg,#5eead4,#ffd166);transition:width .6s}
+/* garderoba */
+.wardGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(132px,1fr));gap:12px;margin-top:12px}
+.wardCard{background:rgba(255,255,255,.07);border:2px solid rgba(255,255,255,.14);border-radius:16px;overflow:hidden;text-align:center;padding-bottom:10px}
+.wardCard.on{border-color:var(--pink);box-shadow:0 0 18px rgba(255,79,163,.5)}
+.wardCard img{width:100%;height:190px;object-fit:cover;object-position:top center;display:block}
+.wardCard h3{font-size:14px;margin:8px 6px 2px}
+.wardCard p{font-size:12px;color:var(--muted);min-height:26px;padding:0 6px}
+.wardCard button{margin-top:6px;background:linear-gradient(135deg,var(--violet),var(--pink));border-radius:999px;padding:8px 15px;font-weight:800}
+.wardCard button:disabled{opacity:.45}
+/* mapa v5 */
+#modal.wide{width:min(980px,97vw)}
+.mapWrap{position:relative;height:min(56vh,520px);border-radius:20px;overflow:hidden;border:1px solid rgba(255,255,255,.25);background:#0e2233;touch-action:none;cursor:grab}
+.mapInner{position:absolute;inset:0;transform-origin:center;transition:transform .35s}
+.mapInner img.mapBg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.mapRoute{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.mapRoute line{stroke:#ffd166;stroke-width:5;stroke-dasharray:12 10;stroke-linecap:round;animation:routeDash 1s linear infinite}
+@keyframes routeDash{to{stroke-dashoffset:-22}}
+.mapPin{position:absolute;transform:translate(-50%,-100%);background:rgba(18,9,36,.88);border:2px solid rgba(255,255,255,.75);
+  border-radius:999px;padding:4px 10px;font-size:13px;font-weight:800;white-space:nowrap;box-shadow:0 6px 18px rgba(0,0,0,.55);z-index:3}
+.mapPin:hover{background:var(--pink);transform:translate(-50%,-100%) scale(1.1)}
+.mapPin.here{background:var(--pink);border-color:#fff}
+.mapPin.sel{border-color:var(--gold);background:rgba(123,47,247,.95)}
+.mapPin .who{display:block;font-size:11px;color:var(--gold)}
+.mapTools{display:flex;gap:7px;flex-wrap:wrap;margin:10px 0;align-items:center}
+.mapTools button{background:rgba(255,255,255,.11);border-radius:999px;padding:8px 14px;font-weight:800}
+.mapTools button.on{background:var(--pink)}
+.mapInfo{background:rgba(255,255,255,.07);border-radius:16px;padding:13px 16px;margin-top:10px}
+.mapInfo .travelBtns{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.mapInfo .travelBtns button{background:linear-gradient(135deg,var(--violet),var(--pink));border-radius:999px;padding:10px 16px;font-weight:800}
+@media(max-width:640px){#charImg{height:72%}#charImg2{height:64%}.hotspot{font-size:12px;padding:6px 10px}#cleanBar{bottom:128px}}

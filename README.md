@@ -1,48 +1,60 @@
-# Nadia: Rytm Miasta 💃 — v4: fotorealistyczny symulator życia
+# Nadia: Rytm Miasta 💃 — v5: interaktywna Nadia
 
-**Fotorealistyczny, sceniczny symulator życia** Nadii — instruktorki hip-hopu
-z **Artii** w Warszawie. Grafika jak z life-simulatora: fotorealistyczne
-lokacje i postacie wyglądające jak osoby ze zdjęć (Nadia domyślnie jak na
-zdjęciu: zielony top „09”, mocny makijaż, złote naszyjniki), bez kreskówki.
+**Fotorealistyczny symulator życia** Nadii — instruktorki hip-hopu z **Artii**
+w Warszawie. W v5 Nadia jest **interaktywna**: chodzi po scenie, wykonuje
+akcje z animacją i widocznym efektem, a świat i postacie wyglądają jak
+ze zdjęć.
 
 Gra działa w przeglądarce: **https://piotrwastag092-art.github.io/nadia-rytm-miasta/**
 
-## Mega świat — 28 lokacji
+## Interaktywna Nadia
 
-- **Mieszkanie**: salon, sypialnia, kuchnia, łazienka, studio makijażu
-- **Artia**: sala z neonem, recepcja, szatnia
-- **Centrum**: ulica z tramwajem, Stare Miasto, kawiarnia, restauracja,
-  sklep kosmetyczny, galeria handlowa, kino, siłownia, teatr (scena pokazu)
-- **Wisła**: bulwary, most, plaża
-- **Zieleń**: park, Łazienki Królewskie
-- **Inne**: osiedle, biurowiec (dyżury Piotrka), metro (peron + wagon),
-  dworzec i **Paryż** jako cel fabularny (2500 zł)
+- **Ruch**: kliknij miejsce na scenie albo strzałki ← → — Nadia idzie tam
+  z animacją chodzenia, cieniem i odwracaniem się w stronę ruchu; NPC też
+  wędrują po scenie
+- **Hotspoty**: podświetlone obiekty (kanapa, łóżko, lodówka, prysznic,
+  toaletka, szafa, lustro w Artii, ekspres w kawiarni…) — kliknięcie =
+  Nadia podchodzi i działa
+- **Sprzątanie z efektem**: bałagan (ubrania, talerze, pudełka) widać
+  w mieszkaniu i narasta z czasem; przy sprzątaniu Nadia chodzi po pokoju,
+  rzeczy znikają stopniowo, pasek czystości rośnie, na koniec błysk
+- **Akcje z animacją**: gotowanie (para), prysznic/kąpiel (krople),
+  makijaż, taniec, sen (Zzz), kot (serca), kawa, rozmowy z gestami
+  i dymkami w stylu Nadii
 
-Mapa świata z dzielnicami, znacznikami postaci i podróżą pieszo / metrem /
-taksówką / rowerem. Dzień, wieczór i noc przez filtry światła, pogoda
-(słońce, chmury, deszcz, śnieg) jako nakładka. Tła ładują się leniwie.
+## Garderoba — 13 stylizacji
 
-## Symulator życia
+Jak z Instagrama Nadii i w jej stylu: zielony top „09” (domyślny, jak
+ze zdjęcia), różowy crop + jasne jeansy, biały top + czarne spodnie,
+czarny top + moro, jasna kurtka podróżna, oversize hoodie + cargo,
+jeansowa kurtka, komplet treningowy, domowy look, beżowy płaszcz,
+czerwona sukienka, czarna sukienka ze złotem i strój sceniczny
+z cekinami. Część do kupienia, wybór zapisuje się i zmienia postać
+w scenie.
 
-- **Potrzeby**: energia, sytość, higiena, nastrój, ludzie, kondycja
-- **Rutyna**: pobudka, śniadanie i gotowanie, prysznic, makijaż, metro,
-  praca w Artii, zakupy, trening, spotkania, sen; czynsz co 7 dni
-- **Praca i kariera**: zajęcia hip-hop (gra rytmiczna), próby, warsztaty,
-  6 rang w Artii, wypłaty, umiejętności (taniec, makijaż, charyzma, kondycja)
-- **Fabuła**: wielki pokaz Artii dnia 7, potem tryb swobodny
-- **Makijaż**: looki na fotorealistycznym portrecie Nadii + klientki
-- **Telefon**: wiadomości seriami jak na Instagramie, social media,
-  bank i cel Paryż, relacje, statystyki i osiągnięcia
-- **Postacie**: Nadia, Piotrek, Julia, Basia, Oliwia i Maja — fotorealistyczne,
-  z harmonogramem miejsc i pór; dialogi i komunikaty w stylu Nadii
-  (krótko, małymi literami, bezpośrednio, z humorem; kwestie oryginalne)
-- Kot Puszek, finanse, oszczędzanie, osiągnięcia, zapis w `localStorage`
-  z migracją zapisu z v3
+## Mapa Warszawy
 
-## Sterowanie
+Fotorealistyczna Warszawa z lotu ptaka (Wisła, mosty, dzielnice),
+piny 28 lokacji z ikonami i znacznikami postaci, animowana trasa,
+filtry (praca / jedzenie / zakupy / relaks / dom), zoom i przeciąganie,
+podróż pieszo / metrem / taxi / rowerem z czasem i kosztem.
 
-Mysz / dotyk / klawiatura. Gra rytmiczna: strzałki, `DFJK` albo dotykanie
-torów. Spacja/Enter — dalej w dialogu.
+## Świat i symulator
+
+- **28 lokacji**: mieszkanie (5 pomieszczeń), Artia (sala, recepcja,
+  szatnia), centrum, Stare Miasto, bulwary, most, plaża, park, Łazienki,
+  kawiarnia, restauracja, sklep, galeria, kino, siłownia, teatr, osiedle,
+  biurowiec (dyżury Piotrka), metro, dworzec i Paryż (cel: 2500 zł)
+- **Potrzeby, rutyna, czystość mieszkania, kot Puszek, czynsz**
+- **Praca**: zajęcia hip-hop (gra rytmiczna), próby, warsztaty, 6 rang,
+  wypłaty, umiejętności, fabuła wielkiego pokazu dnia 7
+- **Makijaż** na fotorealistycznym portrecie + klientki
+- **Telefon**: wiadomości w stylu Nadii, social media, bank, relacje,
+  statystyki i osiągnięcia
+- **Postacie**: Nadia, Piotrek, Julia, Basia, Oliwia i Maja —
+  fotorealistyczne, z harmonogramem; dialogi krótkie, małymi literami,
+  bezpośrednio i z humorem (kwestie oryginalne)
+- Zapis w `localStorage` z migracją zapisu v4; mysz / dotyk / klawiatura
 
 ## Technicznie
 
@@ -53,5 +65,5 @@ bezpośrednio z gałęzi `main`.
 
 ## TODO
 
-- Więcej strojów i looków Nadii, animacje przejść między lokacjami
+- Więcej animacji postaci i scen z przyjaciółkami
 - Zgoda Nadii i przyjaciółek przed szerszą promocją gry
