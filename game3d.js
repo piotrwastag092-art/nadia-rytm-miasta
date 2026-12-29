@@ -41,7 +41,13 @@ function boot3D(){
 function fallback2D(err){
   const sc=$("scene"); if(sc)sc.classList.remove("legacy");
   const gl=$("gl"); if(gl)gl.style.display="none";
-  if(window.NADIA)N().toast("3d się nie załadowało — gram w trybie 2d"+(err&&err.message?" ("+String(err.message).slice(0,80)+")":""));
+  const msg="3d się nie załadowało — gram w trybie 2d"+(err&&err.message?" ("+String(err.message).slice(0,160)+")":"");
+  if(window.NADIA)N().toast(msg);
+  let b=document.getElementById("err3d");
+  if(!b){b=document.createElement("div");b.id="err3d";
+    b.style.cssText="position:fixed;left:8px;bottom:8px;z-index:9999;background:#7a1020;color:#fff;padding:8px 12px;border-radius:10px;font:13px sans-serif;max-width:80vw";
+    document.body.appendChild(b);}
+  b.textContent="⚠️ "+msg;
 }
 function init(){
   const wrap=$("gl");
