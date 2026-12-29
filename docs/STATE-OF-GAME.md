@@ -46,8 +46,10 @@ fotografii osób w repozytorium.
 ## Postacie
 
 - **Nadia** — bohaterka, instruktorka hip-hopu w Artii, mieszka w Warszawie
-  z kotem Puszkiem; za 7 dni wielki pokaz. Model 3D artykułowany, garderoba
-  13 stylizacji, makijaż/looki, animacje chodzenia/biegu/skoku/tańca/idle.
+  z kotem Puszkiem; za 7 dni wielki pokaz. Postać to sprite billboardowy
+  (5 póz: idle/krok L/krok R/bok/tył, zestawy strojów + tinty), garderoba
+  13 stylizacji, makijaż/looki, animacje chodzenia/biegu/skoku/tańca/idle
+  realizowane wyborem pozy, bobbingiem i przechyłem.
 - **Piotrek** — partner, dyżury ochrony w biurowcu; akcje: kawa, spacer,
   kolacja, odwiedziny w pracy.
 - **Julia** — recepcja/managerka Artii; **Basia**, **Oliwia**, **Maja** —
@@ -113,8 +115,12 @@ fotografii osób w repozytorium.
    pieniądze), brak konsekwencji braku kasy na czynsz.
 8. **Martwy/zduplikowany kod** — podwójne `openMap`, stary `openPhone`
    nadpisany przez `phone.js`, inline `onclick` w generowanym HTML.
-9. **Postacie proceduralne** — artykułowane modele z brył, bez animacji
-   szkieletowych (Mixamo/glTF) i bez mimiki; to główna bariera realizmu.
+9. **Postacie sprite'owe** — billboardy z 5 pozami, bez cienia rzucanego
+   (tylko contact shadow), bez animacji szkieletowych (Mixamo/glTF)
+   i bez mimiki; to główna bariera realizmu. Do tego: dryf frustum cieni
+   słońca przy chodzeniu, tramwaj bez kolizji i przystanków, ok. 17 świateł
+   punktowych stale w scenie, setki draw calli bez łączenia geometrii,
+   modele GLB ładowane zachłannie przy starcie.
 
 ## Decyzje techniczne
 
