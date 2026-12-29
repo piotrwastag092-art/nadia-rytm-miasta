@@ -388,10 +388,9 @@ function buildCharacter(who){
     action:null,actionT:0,actionDur:0,talkT:0,speed:0,heading:0,anchor:null,
     wanderT:0,target:null,spriteSet:who==="nadia"?"nadia-09":who,
     spritePose:"",spriteFlip:1,height:CHAR_HEIGHT[who]||1.7};
-  const geo=new THREE.PlaneGeometry(1,1);geo.translate(0,0.5,0);
-  C.spriteMat=new THREE.MeshBasicMaterial({transparent:true,alphaTest:0.08,
-    side:THREE.DoubleSide});
-  C.sprite=new THREE.Mesh(geo,C.spriteMat);
+  C.spriteMat=new THREE.SpriteMaterial({transparent:true,alphaTest:0.08,depthWrite:false});
+  C.sprite=new THREE.Sprite(C.spriteMat);
+  C.sprite.center.set(0.5,0);
   C.sprite.castShadow=false;C.sprite.receiveShadow=false;
   C.sprite.frustumCulled=false;C.sprite.renderOrder=5;
   C.sprite.scale.set(C.height*0.37,C.height,1);
@@ -493,7 +492,7 @@ function animateChar(C,dt,t){
     if(C.actionDur&&C.actionT>=C.actionDur){C.action=null;C.actionDur=0;}}
   C.root.position.set(C.body.x,C.body.y+bob,C.body.z);
   C.root.rotation.y=camA; /* cylindrical billboard: zawsze pionowo do kamery */
-  C.sprite.rotation.z=tilt;
+  C.spriteMat.rotation=tilt;
   C.sprite.scale.y=C.height*squash;
   if(C.contactShadow){
     const gy=groundY(C.body.x,C.body.z);
