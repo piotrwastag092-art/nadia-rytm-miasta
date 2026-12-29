@@ -122,3 +122,13 @@ osiągnięcia, zapis w `localStorage` z migracją zapisu v5/v4.
 ## TODO
 
 - Zgoda Nadii i przyjaciółek przed szerszą promocją gry
+
+## v6.8 — realistyczny świat
+Fotorealistyczne, wygenerowane tekstury w `assets/tex/` (podłogi, parkiet Artii,
+płytki, marmur, chodniki, asfalt, trawa, cegła, elewacje z oknami, dachówka,
+tkanina kanapy, dywan, woda Wisły, kora i liście), niebo z chmurami i poświatą
+słońca, filmowe światło dzień/noc i pogoda, detale miasta (znaki, donice, ławki).
+Tekstury proceduralne zostają jako zapasowe, gdyby plik się nie wczytał.
+
+## v6.9
+Prawdziwe fotograficzne tekstury PBR CC0 z Poly Haven (assets/tex2/, 14 zestawów diffuse+normal+roughness, licencje w assets/tex2/LICENCES.md) na podłogach, ulicach, trawie, cegle, dachach i roślinności; fasady i woda zostają z v6.8. Niebo shaderowe z chmurami zachowane (cykl dzień/noc).
