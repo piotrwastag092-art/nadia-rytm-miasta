@@ -216,5 +216,55 @@ ok(near(turnToward(0, 0.1, 0.3), 0.1), "turnToward cel w zasięgu");
   ok(g3d.includes("matCache")&&g3d.includes("geoCache"),"cache materiałów i geometrii");
 }
 
+/* ---------- v8.3: dialogi i żyjący telefon ---------- */
+{
+  const {createRequire}=await import("node:module");
+  const ChatEngine=createRequire(import.meta.url)("../chat-engine.js");
+  ok(ChatEngine.vocabSize>=450,"v8.3: baza rozmów >=450 fraz ("+ChatEngine.vocabSize+")");
+  const chars=["nadia","piotrek","julia","basia","oliwia","maja"];
+  ok(chars.every(c=>ChatEngine.VOICE[c]&&
+    ["work","dance","food","weather","plans","joke","support","tired","rel",
+     "gossip","quarrel","apology","spontaneous"].every(t=>ChatEngine.VOICE[c][t].length>=3)),
+    "v8.3: każda postać ma własny głos (13 kategorii)");
+  const allLines=chars.flatMap(c=>Object.values(ChatEngine.VOICE[c]).flat());
+  ok(new Set(allLines).size===allLines.length,"v8.3: brak kopiowanych zdań między postaciami");
+  ok(ChatEngine.analyze("przepraszam, moja wina").intent==="apology","v8.3: intencja przeprosin");
+  ok(ChatEngine.analyze("jestem zła, to nie fair").intent==="quarrel","v8.3: intencja kłótni");
+  ok(ChatEngine.analyze("słyszałaś plotkę?").intent==="gossip","v8.3: intencja plotek");
+  let mem={};
+  const q=ChatEngine.reply("basia","jestem zła, to nie fair",mem,{day:3});
+  ok(q.effects.rel<0&&mem.quarrel===true,"v8.3: kłótnia obniża relację i jest pamiętana");
+  const a=ChatEngine.reply("basia","przepraszam, wybaczysz?",mem,{day:3});
+  ok(a.effects.rel>0&&mem.quarrel===false,"v8.3: przeprosiny naprawiają relację");
+  ok(mem.events.some(e=>e.kind==="quarrel")&&mem.events.some(e=>e.kind==="apology"),
+    "v8.3: pamięć wydarzeń rozmowy");
+  ok(ChatEngine.contextLine({weather:"rain"},()=>0)!=null,"v8.3: kontekst pogody");
+  ok(ChatEngine.contextLine({minutes:23*60},()=>0)!=null,"v8.3: kontekst pory dnia");
+  ok(ChatEngine.contextLine({loc:"bulwary"},()=>0)!=null,"v8.3: kontekst miejsca");
+  ok(typeof ChatEngine.initiative("maja",{weather:"sun",minutes:600})==="string",
+    "v8.3: inicjatywa NPC z kontekstem");
+  const phone=readFileSync(join(ROOT,"phone.js"),"utf8");
+  ok(phone.includes("startLivePreview")&&phone.includes("livePreviewTimer"),
+    "v8.3: żywy podgląd aparatu");
+  ok(phone.includes("snapTo")&&phone.includes("publishSnap(img,camCaption,camFilter,snapTo)"),
+    "v8.3: snap do konkretnego znajomego");
+  ok(phone.includes("SNAP_TEXTS_BY")&&phone.includes("sceneImg||PEOPLE[who].img"),
+    "v8.3: przychodzące snapy ze sceny, teksty per osoba");
+  ok(phone.includes("followToggle")&&phone.includes("user:"),
+    "v8.3: profile IG i obserwowanie");
+  ok(phone.includes("storyView")&&phone.includes("storyReact"),
+    "v8.3: relacje IG z podglądem i reakcją");
+  ok(phone.includes("FRIEND_POSTS")&&phone.includes("feedExtra"),
+    "v8.3: nowe posty znajomych w feedzie");
+  ok(phone.includes("NOTIF_BUILDERS")&&phone.includes("fireNotif"),
+    "v8.3: kontekstowe powiadomienia z anty-powtórką");
+  ok(phone.includes("phoneEvent")&&phone.includes("event:phoneEvent"),
+    "v8.3: integracja świat→telefon (PHONE.event)");
+  const game=readFileSync(join(ROOT,"game.js"),"utf8");
+  ok(game.includes("chatCtx")&&game.includes("MEET_EXTRA")&&game.includes("PHONE.event"),
+    "v8.3: warianty spotkań + kontekst + follow-up po spotkaniu");
+}
+
+
 console.log(`\nsmoke: ${passed} OK, ${failed} błędów`);
 process.exit(failed ? 1 : 0);

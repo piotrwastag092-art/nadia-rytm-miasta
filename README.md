@@ -207,3 +207,30 @@ Etap 2 rozbudowy; priorytetem była płynność (zgłoszone zacięcia v8.1):
   (postęp zapisywany bez galerii zdjęć).
 - Wypłata w Artii raz dziennie (koniec farmienia), usunięty martwy
   duplikat `openMap`, testy smoke rozszerzone (`node tests/smoke.mjs`).
+
+## v8.3 — dialogi, osobowość Nadii i żyjący telefon
+
+Etap wg master instruction Piotra (priorytet równy grafice):
+
+- **Dialogi**: baza rozmów urosła do ~486 fraz. Każda postać (Nadia,
+  Piotrek, Julia, Basia, Oliwia, Maja) ma własny głos w 13 kategoriach
+  (praca, taniec, jedzenie, pogoda, plany, żarty, wsparcie, zmęczenie,
+  relacje, plotki, kłótnie, przeprosiny, spontaniczne) — styl Nadii
+  z rozmów z Piotrkiem jako wzorzec rytmu i emocji, bez kopiowania zdań.
+  Nowe intencje: kłótnia, przeprosiny, plotki. Kontekst rozmowy: pogoda,
+  pora dnia, miejsce, zbliżający się pokaz, poziom relacji. Pamięć
+  wydarzeń (kłótnie, przeprosiny, plany, spotkania) i odwołania do nich.
+  NPC sami zaczynają rozmowy, także spontanicznie i z plotką.
+- **Telefon**: żywy podgląd aparatu ze sceny 3D (klatka co ~1,2 s tylko
+  przy otwartym telefonie), snap do konkretnego znajomego albo na story,
+  przychodzące snapy to zdjęcia sceny z tekstem w głosie nadawcy.
+  Instagram: profile znajomych, obserwowanie/nieobserwowanie, relacje
+  z podglądem i reakcją ❤️ (reakcja trafia do DM), nowe posty znajomych
+  pojawiają się w feedzie, komentowanie postów z odpowiedziami autorów.
+- **Powiadomienia kontekstowe**: pogoda, pora dnia, potrzeby (głód,
+  energia, nastrój), relacje, streaki, miejsce, bateria, zbliżający się
+  pokaz; anty-powtórka. Integracja ze światem: spotkanie, kłótnia,
+  przeprosiny i zdjęcie powodują późniejsze wiadomości (`PHONE.event`).
+- Testy: smoke 130/130, headless Chromium (aparat, snap do Piotrka,
+  relacja IG, profil/obserwowanie, DM kłótnia→przeprosiny), brak błędów
+  konsoli. Cache-busting `?v=83`.

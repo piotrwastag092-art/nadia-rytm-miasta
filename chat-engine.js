@@ -69,8 +69,137 @@ const PERSONA={
     voice:{greeting:["hej nadia","ej"],meet:["chętnie. po próbie w czwartek?","dobra, ale chcę ci pokazać nowy krok"]}},
 };
 
+
+/* ---------- GŁOSY POSTACI (v8.3) ----------
+   Wzorzec stylu: Nadia w rozmowach z Piotrkiem — krótkie serie, małe
+   litery, emocje wprost, humor, charakterystyczne zwroty ("ej", "no",
+   "serio", "nie znikaj mi"). Każda postać ma WŁASNE linie w tym rytmie,
+   bez kopiowania zdań między postaciami. */
+const VOICE={
+nadia:{
+ work:["dzieciaki dziś dały radę, aż mi się łezka zakręciła","po zajęciach padam, ale to moje ulubione zmęczenie","artia dziś żyła. neon, muzyka i ja w środku tego wszystkiego"],
+ dance:["ten krok w końcu wszedł i ja to poczułam w kościach","jak beat siada, to ciało samo wie co robić","choreo mam w głowie od rana, nie daje mi spokoju"],
+ food:["jestem głodna, ratuj, bo będę niemiła","kawa numer trzy. nie oceniamy, dobra?","zjadłabym coś ciepłego i dobrego, najlepiej teraz"],
+ weather:["warszawa dziś ładna, aż chce się chodzić bez celu","jak świeci słońce, to ja od razu jestem innym człowiekiem","deszcz znowu. włosy tego nie przeżyją, ja może"],
+ plans:["musimy się spotkać, serio, nie odkładajmy tego znowu","wybierz dzień, ja się dopasuję, tylko nie znikaj","kawa, spacer i gadanie o niczym. mój ulubiony plan"],
+ joke:["hahaha przestań, śmieję się w miejscu publicznym","jesteś niemożliwy i dobrze ci z tym","to było tak złe, że aż dobre"],
+ support:["hej. oddychaj. ogarniesz to, a ja tu jestem","nie musisz być silna cały czas, wiesz o tym?","jak coś, to dzwoń, nie pisz. serio"],
+ tired:["padam na twarz, ale szczęśliwa, klasyk","sen. to mój plan i nie żartuję","energia zero, kawa ratuje sytuację"],
+ rel:["tęsknię, tak po prostu, bez wielkich słów","lubię nasze rozmowy, nawet te o niczym","nie znikaj mi bez wieści, proszę"],
+ gossip:["czekaj, mam plotkę, tylko nikomu. serio nikomu","wiesz co słyszałam? aż mi się oczy świecą","nie powinnam mówić, ale tobie powiem"],
+ quarrel:["ej, to mnie zabolało, wiesz?","nie mów tak do mnie, serio","jestem zła i nie będę udawać, że nie"],
+ apology:["przepraszam. serio, nie chciałam tak wyjść","dobra, moja wina. wybaczysz mi?","nie lubię jak się kłócimy, przepraszam"],
+ spontaneous:["ej, właśnie pomyślałam o tobie bez powodu","słuchaj, mam pomysł i jest trochę szalony","o. przypomniało mi się coś i musiałam napisać"]},
+piotrek:{
+ work:["dyżur spokojny, monitory i ja. warszawa śpi, ja czuwam","po dyżurze człowiek myśli inaczej, ciszej jakoś","garnitur, krawat i recepcja. moja codzienność"],
+ dance:["widziałem jak tańczysz. nie będę udawał, że nie robi wrażenia","twoje dzieciaki mają szczęście, wiesz o tym?","na pokazie będę w pierwszym rzędzie. umowa"],
+ food:["jadłaś coś dziś? bo kawa to nie obiad, nadia","stawiam kawę. taką jak lubisz, pamiętam","jak jesteś głodna to jesteś groźna, znam cię"],
+ weather:["nad wisłą dziś ładnie. pomyślałem o tobie","deszcz. uważaj na siebie w drodze, dobra?","zimno dziś. kurtka, nadia. kurtka"],
+ plans:["dawaj, kiedy masz czas. ja się dopasuję","kawa i spacer. bez wielkich planów, po prostu","nie odkładajmy tego znowu, dobra?"],
+ joke:["no i git, rozśmieszyłaś ochronę budynku","jesteś niemożliwa. i dobrze ci z tym","hahaha dobra, punkt dla ciebie"],
+ support:["hej. jestem. gadaj ile trzeba","nie musisz ogarniać wszystkiego sama","jak coś to przyjadę. tylko powiedz słowo"],
+ tired:["po dyżurze padam. ale dla ciebie zawsze mam czas","śpij dziś normalnie, proszę cię","zmęczona? to kawa i cisza, ogarniam"],
+ rel:["jak znikasz bez wieści, to się martwię. wiesz o tym","lubię jak piszesz. nawet o niczym","nie znikaj mi tak, dobra?"],
+ gossip:["słyszałem coś w pracy, ale to między nami","nie jestem od plotek, ale to cię rozbawi","czekaj, bo mam historię z dyżuru"],
+ quarrel:["ej. to nie tak miało zabrzmieć","nie chcę się kłócić, nadia. serio","dobra, pogadajmy normalnie, proszę"],
+ apology:["przepraszam. źle to powiedziałem","moja wina. wybaczysz?","nie chciałem cię zdenerwować, serio"],
+ spontaneous:["ej, żyjesz? tak tylko pytam","właśnie o tobie pomyślałem na dyżurze","o, jesteś. dobrze"]},
+julia:{
+ work:["Grafik na tydzień gotowy. Artia nie śpi, ja czasem też","Twoja grupa bez zmian, sala zarezerwowana ✔","Próba przed pokazem wpisana. Pamiętaj o wodzie"],
+ dance:["Choreografia dopracowana, dzieciaki gotowe","Widziałam próbę. Nadia, to będzie mocny pokaz","Krok, który ćwiczyłyście tydzień, w końcu wszedł"],
+ food:["Jadłaś śniadanie? Kawa się nie liczy, Nadia","Po zajęciach zjedz coś ciepłego. To nie prośba","Mam kanapkę w recepcji, jak coś"],
+ weather:["Deszcz dziś, weź parasol do Artii","Słońce i pełne studio. Dobry dzień","Zimno, a ty znowu w topie. Nadia"],
+ plans:["Wpisuję w grafik. Która godzina ci pasuje?","Spotkanie po zajęciach, potwierdzisz mi?","Dobra, ustalone. Nie spóźnij się ✔"],
+ joke:["Nadia, ja się tu próbuję nie śmiać w pracy","Dobrze, to było dobre. Punkt","Śmieję się, a grafik sam się nie zrobi"],
+ support:["Oddychaj. Grafik ogarnięty, resztę ogarniesz ty","Jestem w recepcji, jak coś to wpadaj","Nie musisz wszystkiego dźwigać sama"],
+ tired:["Wyglądasz na zmęczoną. Dziś wcześniej do domu","Sen też jest w grafiku, Nadia","Po próbie odpoczynek. Bez dyskusji"],
+ rel:["Dobrze, że jesteś. Artia bez ciebie to nie to samo","Martwię się czasem o ciebie, wiesz?","Jesteś niezastąpiona, ale nie mów nikomu, że to powiedziałam"],
+ gossip:["Słyszałam coś o nowej grupie, ale cicho","Między nami: dzieciaki cię uwielbiają","Nie plotkuję, tylko informuję. Jest różnica"],
+ quarrel:["Nadia, to nie było fair i wiesz o tym","Nie podnośmy głosu, pogadajmy jak dorośli","Jestem zła, ale grafik i tak ogarnę"],
+ apology:["Przepraszam, przesadziłam z tym grafikiem","Moja wina. Następnym razem pytam najpierw","Wybacz, Nadia. Serio"],
+ spontaneous:["Nadia, szybkie pytanie organizacyjne","Właśnie o tobie pomyślałam przy grafiku","Hej, jesteś? Mam sprawę"]},
+basia:{
+ work:["commercial dziś o 18, wpadaj, będzie ogień 🔥","moja grupa dziś szalała, kocham je","po zajęciach padam, ale najpierw kawa z tobą"],
+ dance:["twoja choreo to hit, dzieciaki cię uwielbiają","jak tańczysz, to ludzie przestają gadać. serio","pokaz będzie twój, czuję to w kościach"],
+ food:["KAWA. jutro. nie ma wymówek, nadiaaa","jestem głodna jak wilk po zajęciach","zjadłabym wszystko. dosłownie wszystko"],
+ weather:["warszawa dziś piękna, chodźmy gdzieś","deszcz i moje włosy to wojna, którą przegrywam","słońce! od razu mam ochotę tańczyć na ulicy"],
+ plans:["TAK. kawa i opowiadasz mi wszystko","kiedy się widzimy, bo już się cieszę","nie znikaj mi, umawiamy się konkretnie"],
+ joke:["HAHAHA nadia, nie mogę, ludzie patrzą","jesteś niemożliwa i kocham cię za to","to było tak złe, że aż genialne"],
+ support:["kochana, oddychaj. jestem tu, zawsze","jak coś, to przyjeżdżam z kawą i kocem","nie jesteś sama, koniec kropka ❤️"],
+ tired:["padam, ale najpierw mi opowiedz co u ciebie","sen to luksus, którego nie znam","zmęczona, ale szczęśliwa. znasz to?"],
+ rel:["tęsknię za tobą, nadiaaa","lubię cię bardziej niż kawę, a to dużo","nie znikaj mi bez wieści, bo przyjadę cię szukać"],
+ gossip:["NADIA. mam plotkę. siadaj","wiesz co słyszałam w szatni??","tylko nikomu, ale tobie muszę powiedzieć"],
+ quarrel:["ej, to mnie zabolało, serio","nie mów tak do mnie, kochana","jestem zła i nie będę miła na siłę"],
+ apology:["przepraszam, przesadziłam, kocham cię","moja wina. kawa na zgodę?","nie lubię się z tobą kłócić, wybacz"],
+ spontaneous:["nadiaaa, właśnie o tobie pomyślałam","ej, mam pomysł i jest genialny","oho, kto tu pisze do mnie"]},
+oliwia:{
+ work:["ćwiczyłam krok z wczoraj, dzieciaki padną. w dobrym sensie","trening zaliczony, kok trzyma się lepiej niż ja 💪","po zajęciach zawsze mam milion pomysłów"],
+ dance:["robimy kiedyś wspólne zajęcia? commercial + hip-hop?","ten układ ma moc, czuję to w nogach","jak beat siada, to nie ma mocnych"],
+ food:["białko, woda i kawa. moja święta trójca","po treningu zjadłabym konia. serio","jadłaś coś? bo ja już dwa razy"],
+ weather:["pogoda na trening w parku, dawaj","deszcz to wymówka, a my nie znamy wymówek","słońce i bulwary. idealny dzień na ruch"],
+ plans:["robimy to, po treningu?","jasne, tylko nie przed zajęciami","dawaj dzień, ja przynoszę energię"],
+ joke:["hahaha nie mogę, aż mnie brzuch boli","jesteś niemożliwa, nadia","dobra, to było mocne jak mój trening"],
+ support:["hej, głowa do góry. ogarniesz to","jak coś, to trening i rozmowa, w tej kolejności","jestem, gadaj. albo ćwiczymy w ciszy"],
+ tired:["nogi mówią dość, serce mówi jeszcze raz","sen to najlepszy suplement, serio","zmęczona, ale to dobre zmęczenie"],
+ rel:["lubię z tobą gadać, nawet między seriami","nie znikaj mi, bo przyjdę cię wyciągnąć na trening","jesteś moją ulubioną instruktorką, cicho"],
+ gossip:["słyszałam coś na siłowni, siadaj","plotka sportowa, tylko między nami","wiesz co? aż mi się oczy świecą"],
+ quarrel:["ej, to było nie fair","nie mów tak, serio mnie to ruszyło","dobra, jestem zła, ale pogadajmy"],
+ apology:["przepraszam, przesadziłam z treningiem i słowami","moja wina, serio. wybaczysz mi?","nie chciałam tak wyjść, serio"],
+ spontaneous:["ej, właśnie robiłam twój krok i pomyślałam o tobie","mam pomysł na wspólne zajęcia, słuchaj","o, jesteś. dawaj na trening"]},
+maja:{
+ work:["nowa choreo gotowa. twoja grupa ją pokocha","w studiu dziś cisza przed burzą. lubię to","praca nad układem to moja medytacja"],
+ dance:["twoja choreografia ma coś w sobie, nadia. serio","widziałam twoją choreo i nie mogę przestać myśleć","krok, który wymyśliłaś, jest genialny w prostocie"],
+ food:["kawa i cisza. mój rytuał przed próbą","zjadłabym coś dobrego po próbie, idziesz?","śniadanie to mit, kawa to prawda. znasz to"],
+ weather:["zachód nad wisłą dziś jak z filmu","deszcz ma swój klimat, jak choreografia","słońce w studiu to najlepsza scenografia"],
+ plans:["chętnie. po próbie w czwartek?","dobra, ale chcę ci pokazać nowy krok","spotkajmy się bez pośpiechu, co ty na to"],
+ joke:["hahaha nadia, przestań, bo się śmieję w studiu","to było dobre. bardzo dobre","jesteś niemożliwa w najlepszym sensie"],
+ support:["hej. oddychaj. twoja choreo mówi wszystko","jestem tu, jak chcesz pogadać albo pomilczeć","stres przed pokazem to znak, że ci zależy"],
+ tired:["po próbie padam, ale głowa pełna układów","sen mi się marzy jak dobra muzyka","zmęczona, ale szczęśliwa. klasyk tancerki"],
+ rel:["lubię nasze rozmowy o tańcu i nie tylko","nie znikaj mi, twoja grupa cię potrzebuje. i ja też","jesteś ważna, nadia. pamiętaj o tym"],
+ gossip:["słyszałam coś o pokazie, ale cicho","między nami: dzieciaki mówią o tobie jak o gwieździe","nie plotkuję zwykle, ale to musisz wiedzieć"],
+ quarrel:["nadia, to mnie zabolało","nie chcę się kłócić, ale to nie było fair","dobra, pogadajmy spokojnie, proszę"],
+ apology:["przepraszam. nie tak miało zabrzmieć","moja wina, wybaczysz mi?","nie lubię napięcia między nami, przepraszam"],
+ spontaneous:["nadia, właśnie wymyśliłam krok i pomyślałam o tobie","słuchaj, mam pomysł na twój pokaz","o, jesteś. dobrze, bo mam sprawę"]},
+};
+/* kontekstowe dopiski: pogoda / pora / miejsce / pokaz (v8.3) */
+const CONTEXT_LINES={
+ weather:{rain:["i weź parasol, bo leje","deszcz znowu, uważaj na siebie","w taką pogodę tylko kawa i koc"],
+   sun:["słońce dziś robi robotę, aż chce się wyjść","jak świeci, to warszawa jest inna, lepsza"],
+   snow:["śnieg ładny tylko przez okno, z kawą w ręku","zimno jak w lodówce, ubierz się ciepło"],
+   storm:["burza idzie, siedź w domu jak możesz","grzmi, a ja myślę o tobie, uważaj na siebie"],
+   cloudy:["pochmurno, ale my robimy własną pogodę"]},
+ time:{morning:["rano to nie moja pora, ale kawa pomaga","dzień dobry, kawa już była?"],
+   night:["nocą warszawa jest cichsza i ładniejsza","nie śpię jeszcze, głowa pełna choreografii","wieczorem zawsze mi się lepiej gada"],
+   evening:["wieczór to najlepsza pora na rozmowy"]},
+ place:{artia:["w artii czas leci inaczej, godzina jak pięć minut","neon artii i my, codzienny widok"],
+   cafe:["kawiarnia to nasze biuro, wiadomo","zapach kawy i od razu lepiej"],
+   bulwary:["bulwary o zachodzie to moje miejsce","nad wisłą zawsze mi się lepiej myśli"],
+   park:["w parku głowa odpoczywa jak nigdzie"],
+   home:["w domu najlepiej, koc i cisza"]},
+ show:["pokaz już blisko, stres i radość naraz","dzieciaki pytają o pokaz częściej niż ja o kawę",
+   "za kilka dni wielki pokaz. damy radę, nie ma innej opcji"],
+ relHigh:["z tobą nawet cisza jest spoko","jesteś moją ulubioną osobą do gadania o wszystkim"],
+ relLow:["dawno nie gadałyśmy tak naprawdę, co?"],
+};
+function contextLine(ctx,rng){
+  if(!ctx)return null;
+  const pool=[];
+  if(ctx.weather&&CONTEXT_LINES.weather[ctx.weather])pool.push(...CONTEXT_LINES.weather[ctx.weather]);
+  const h=ctx.minutes!=null?Math.floor(ctx.minutes/60)%24:null;
+  if(h!=null){const t=h<11?"morning":h>=21||h<5?"night":h>=17?"evening":null;
+    if(t)pool.push(...CONTEXT_LINES.time[t]);}
+  if(ctx.loc&&CONTEXT_LINES.place[ctx.loc])pool.push(...CONTEXT_LINES.place[ctx.loc]);
+  if(ctx.day!=null&&ctx.day>=4&&ctx.day<=7&&ctx.mode!=="freeplay")pool.push(...CONTEXT_LINES.show);
+  if(ctx.rel!=null&&ctx.rel>=75)pool.push(...CONTEXT_LINES.relHigh);
+  if(ctx.rel!=null&&ctx.rel<35)pool.push(...CONTEXT_LINES.relLow);
+  return pool.length?pick(pool,rng):null;
+}
+
 /* ---------- ROZPOZNAWANIE INTENCJI I TEMATU ---------- */
 const TOPICS=[
+  ["apology",/(przepraszam|wybacz|wybaczysz|sorry|moja wina|nie chcialam|nie chcialem|zal mi)/],
+  ["quarrel",/(klotnia|klocimy|wkurzasz|jestem zla|jestem zly|obrazona|obrazony|nie odzywaj|zostaw mnie|denerwujesz|to nie fair|zabolalo)/],
+  ["gossip",/(plotk|slyszalas|slyszales|wiesz co sie stalo|nie uwierzysz|sekret|nikomu nie mow)/],
   ["meet",/(spotkaj|spotkac|spotkanie|widzimy|zobaczymy|wpadasz|wpadnij|przyjdz|przyjedz|umowmy|umowic)/],
   ["coffee",/(kaw|spacer|herbat|chodzenie|przejsc)/],
   ["sad",/(smutn|placz|zle mi|fatalnie|do dol|depres|samotn|teskni|nie daje rady|wszystko zle)/],
@@ -140,10 +269,34 @@ function reply(who,text,memory,ctx,rng){
   const msgs=[];const effects={rel:1,mood:1,plan:null};
   const say=(tpl)=>msgs.push(fill(tpl,{place:a.place||memory.lastPlace,
     time:a.time||memory.lastTime,food:a.food},rng));
-  const bankFor=t=>BANK[t]||BANK.filler;
+  const voice=(VOICE[who]||VOICE.nadia);
+  const bankFor=t=>(voice[t]&&voice[t].length?voice[t]:(BANK[t]||BANK.filler));
+  memory.events=memory.events||[];
   const main=a.intent;
 
-  if(main==="greeting"||main==="howAreYou"){
+  if(main==="apology"){
+    say(freshPick(["dobra, wybaczam. nie lubię się na ciebie gniewać",
+      "spoko, już mi przeszło. tylko nie znikaj mi znowu",
+      "przyjmuję przeprosiny. kawa na zgodę?"],memory,rng));
+    say(freshPick(voice.rel||BANK.rel,memory,rng));
+    memory.events.push({kind:"apology",day:ctx.day||null});
+    memory.quarrel=false;
+    effects.rel=4;effects.mood=5;
+  }else if(main==="quarrel"){
+    say(freshPick(voice.quarrel||BANK.support,memory,rng));
+    say(freshPick(["dobra, pogadajmy spokojnie, proszę","nie chcę się kłócić, ale to mnie ruszyło",
+      "potrzebuję chwili, odezwę się później"],memory,rng));
+    memory.events.push({kind:"quarrel",day:ctx.day||null});
+    memory.quarrel=true;
+    effects.rel=-2;effects.mood=-3;
+  }else if(main==="gossip"){
+    say(freshPick(voice.gossip||BANK.filler,memory,rng));
+    say(freshPick(["tylko nikomu, dobra? to między nami",
+      "i co ty na to, bo ja nie wiem co myśleć",
+      "opowiem ci wszystko przy kawie, tu za dużo uszu"],memory,rng));
+    if(rng()<0.6)say(freshPick(BANK.questionBack,memory,rng));
+    effects.rel=3;effects.mood=3;
+  }else if(main==="greeting"||main==="howAreYou"){
     say(freshPick(P.voice.greeting,memory,rng));
     say(freshPick(BANK.howAreYou,memory,rng));
     if(prevTopic&&prevTopic!=="greeting"&&rng()<0.6)
@@ -157,6 +310,7 @@ function reply(who,text,memory,ctx,rng){
       (who==="piotrek"?". kawa moja":"")+(who==="nadia"?". nie znikaj mi tylko":""));
     effects.plan={what:main==="coffee"?"kawa / spacer":"spotkanie",where,when,who};
     memory.plans.push(effects.plan);
+    memory.events.push({kind:"plan",day:ctx.day||null,where,when});
     effects.rel=3;effects.mood=4;
     if(rng()<0.5)say(freshPick(BANK.plans,memory,rng));
   }else if(main==="sad"||main==="tired"){
@@ -204,6 +358,19 @@ function reply(who,text,memory,ctx,rng){
     if(prevTopic)say("bo wcześniej mówiłaś o tym: "+freshPick(bankFor(prevTopic),memory,rng));
     else say(freshPick(BANK.questionBack,memory,rng));
   }
+  /* pamięć: odwołanie do ostatniego wydarzenia (kłótnia/plan/spotkanie) */
+  const lastEvent=memory.events[memory.events.length-1];
+  if(lastEvent&&main!=="quarrel"&&main!=="apology"&&rng()<0.3){
+    if(lastEvent.kind==="quarrel"&&memory.quarrel)
+      say("i tak w ogóle, po tamtej kłótni nadal mi trochę głupio");
+    else if(lastEvent.kind==="meet")
+      say("a tak w ogóle, miło było ostatnio, powtórzmy to");
+    else if(lastEvent.kind==="plan")
+      say("pamiętasz nasz plan? ja pamiętam i nie odpuszczam");
+  }
+  /* kontekst: pogoda / pora / miejsce / pokaz / relacja */
+  const cl=contextLine(ctx,rng);
+  if(cl&&rng()<0.45&&main!=="bye")say(cl);
   /* czasem propozycja spotkania z inicjatywy postaci */
   if(!effects.plan&&rng()<0.14&&memory.count>2){
     const where=pick(PLACES,rng),when=pick(["jutro 17:30","dziś wieczorem","po zajęciach"],rng);
@@ -224,15 +391,29 @@ function reply(who,text,memory,ctx,rng){
 }
 /* wiadomość z inicjatywy postaci (powiadomienia) */
 function initiative(who,ctx,rng){
-  rng=rng||Math.random;
-  const topics=["work","dance","food","weather","plans","rel","weekend","makeup"];
-  const t=pick(topics,rng);
-  let m=pick(BANK[t],rng);
+  rng=rng||Math.random;ctx=ctx||{};
+  const voice=VOICE[who]||VOICE.nadia;
+  const roll=rng();
+  let m;
+  if(roll<0.22)m=pick(voice.spontaneous||BANK.filler,rng);
+  else if(roll<0.34)m=pick(voice.gossip||BANK.filler,rng);
+  else{
+    const topics=["work","dance","food","weather","plans","rel","joke","tired"];
+    const t=pick(topics,rng);
+    if(t==="weather"&&ctx.weather&&CONTEXT_LINES.weather[ctx.weather])
+      m=pick(CONTEXT_LINES.weather[ctx.weather],rng);
+    else m=pick((voice[t]&&voice[t].length)?voice[t]:BANK[t],rng);
+  }
+  const cl=contextLine(ctx,rng);
+  if(cl&&rng()<0.35)m=m+" — "+cl;
   if((PERSONA[who]||{}).lower)m=m.charAt(0).toLowerCase()+m.slice(1);
   return m;
 }
-const api={reply,analyze,initiative,BANK,PERSONA,PLACES,FOODS,
-  vocabSize:Object.values(BANK).reduce((s,a)=>s+a.length,0)};
+const api={reply,analyze,initiative,BANK,PERSONA,PLACES,FOODS,VOICE,CONTEXT_LINES,contextLine,
+  vocabSize:Object.values(BANK).reduce((s,a)=>s+a.length,0)
+    +Object.values(VOICE).reduce((s,v)=>s+Object.values(v).reduce((x,a)=>x+a.length,0),0)
+    +Object.values(CONTEXT_LINES).reduce((s,v)=>s+(Array.isArray(v)?v.length:
+      Object.values(v).reduce((x,a)=>x+a.length,0)),0)};
 if(typeof module!=="undefined"&&module.exports)module.exports=api;
 root.ChatEngine=api;
 })(typeof window!=="undefined"?window:globalThis);

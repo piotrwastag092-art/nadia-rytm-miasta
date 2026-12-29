@@ -23,6 +23,8 @@ function phoneState(){
   p.notifs=p.notifs||[];p.streaks=p.streaks||{};p.liked=p.liked||{};
   p.dmExtra=p.dmExtra||{};p.searches=p.searches||[];
   p.dmMemory=p.dmMemory||{};p.calendarEvents=p.calendarEvents||[];
+  p.following=p.following||{piotrek:true,julia:true,basia:true,oliwia:true,maja:true};
+  p.feedExtra=p.feedExtra||[];p.storySeen=p.storySeen||{};
   if(p.battery==null)p.battery=87;
   if(p.zappsy==null)p.zappsy=1658;
   return p;
@@ -67,6 +69,34 @@ const COMMENT_POOL=["nadiaaa 🔥","jak zawsze ogień","kocham ten look","gdzie 
   "dzieciaki z artii cię uwielbiają","ten makijaż!!","warszawa twoja 💚","czekamy na pokaz!"];
 const SNAP_TEXTS=["ej, patrz","przed zajęciami","kawa numer trzy. nie oceniamy",
   "warszawa dziś ładna","złapałam zachód","dyżur mode on","próba poszła dobrze!!"];
+/* v8.3: snapy i relacje w głosie każdej postaci */
+const SNAP_TEXTS_BY={
+  piotrek:["dyżur mode on 🛡️","warszawa śpi, ja czuwam","kawa numer trzy. nie oceniamy","ej, patrz jaki zachód nad wisłą"],
+  julia:["grafik gotowy ✔","artia nie śpi 💃","próba wpisana, pamiętaj o wodzie","studio pełne, serce pełne"],
+  basia:["przed commercial 🔥","kawa i ogień, nadiaaa","złapałam zachód!!","look na dziś gotowy ❤️"],
+  oliwia:["trening zaliczony 💪","kok trzyma się lepiej niż ja","park i ruch, najlepszy dzień","krok ogarnięty!!"],
+  maja:["nowa choreo ✨","studio o zachodzie to magia","ten krok w końcu wszedł","próba poszła dobrze!!"],
+};
+const FRIEND_POSTS=[
+  {who:"basia",img:"assets/basia.webp",cap:"commercial dziś o 18. kto wpada? 🔥"},
+  {who:"basia",img:"assets/outfit-pink.webp",cap:"nowy look na zajęcia, nadia ocenia 💗"},
+  {who:"julia",img:"assets/julia.webp",cap:"grafik na tydzień gotowy. artia nie śpi 💃"},
+  {who:"julia",img:"assets/scene-nadia-studio.webp",cap:"studio gotowe na wielki pokaz ✨"},
+  {who:"maja",img:"assets/maja.webp",cap:"nowa choreo. nadia, twoja grupa ją pokocha"},
+  {who:"maja",img:"assets/outfit-stage.webp",cap:"scena czeka. emocje też 🌟"},
+  {who:"oliwia",img:"assets/oliwia.webp",cap:"trening zaliczony. kok trzyma się lepiej niż ja"},
+  {who:"oliwia",img:"assets/outfit-white.webp",cap:"lekkość, ruch i kawa po treningu ☕"},
+  {who:"piotrek",img:"assets/piotrek.webp",cap:"dyżur. warszawa śpi, ja czuwam 🛡️"},
+  {who:"piotrek",img:"assets/scene-nadia-piotrek.webp",cap:"bulwary o zachodzie. z kimś wyjątkowym 💚"},
+];
+const STORY_POOL={
+  piotrek:["dyżur i kawa ☕","warszawa nocą 🌙","czekam na pokaz, pierwszy rząd"],
+  julia:["grafik ✔ artia gotowa","próba o 16, nie spóźnij się","dzieciaki gotowe 💃"],
+  basia:["commercial 18:00 🔥","kawa z nadiaaa kiedy?","look dnia ❤️"],
+  oliwia:["trening w parku 💪","krok ogarnięty!!","woda, ruch, kawa"],
+  maja:["nowa choreo ✨","studio o zachodzie","nadia, twoja grupa to hit"],
+  nadia:["artia, neon i ja 💚","dzieciaki, pokaz, emocje","kawa numer trzy. nie oceniamy"],
+};
 
 /* ---------- ikony aplikacji (SVG/CSS) ---------- */
 const ICONS={
@@ -204,37 +234,98 @@ function hideBanner(){
   b.classList.remove("show");
   setTimeout(()=>b.classList.add("hidden"),320);
 }
-const NOTIF_POOL=[
+/* v8.3: powiadomienia zależne od sytuacji, relacji i fabuły.
+   Każdy builder zwraca funkcję albo null, gdy kontekst nie pasuje. */
+const NOTIF_BUILDERS=[
   ()=>pushNotif("instagram","Instagram",pick([
     "piotrek polubił twoje zdjęcie ❤️","julia skomentowała: ogień jak zawsze 🔥",
     "masz 12 nowych obserwujących","basia wspomniała cię w relacji",
-    "maja wysłała ci rolkę: to musisz zobaczyć"]),"instagram"),
-  ()=>pushNotif("snapchat","Snapchat",pick([
-    "piotrek wysłał ci snapa 👻","basia wysłała ci snapa",
-    "julia zrobiła zrzut ekranu twojego snapa 👀","oliwia: streak nie może umrzeć! 🔥"]),"snapchat"),
+    "maja wysłała ci rolkę: to musisz zobaczyć","oliwia zapisała twój post 🔖"]),"instagram"),
   ()=>{const who=pick(["piotrek","basia","julia","oliwia","maja"]);
-    const msg=window.ChatEngine?ChatEngine.initiative(who):"ej, żyjesz?";
+    receiveSnap(who);
+    pushNotif("snapchat","Snapchat",who+" wysłał(a) ci snapa 👻","snapchat");},
+  ()=>{const who=pick(["piotrek","basia","julia","oliwia","maja"]);
+    const ctx=N().chatCtx?N().chatCtx(who):{};
+    const msg=window.ChatEngine?ChatEngine.initiative(who,ctx):"ej, żyjesz?";
     const p=phoneState();p.dmExtra[who]=p.dmExtra[who]||[];
     p.dmExtra[who].push([who,msg,{t:fmtClock()}]);N().save();
     pushNotif("messages",who,msg,"messages");},
+  /* nowy post znajomego w feedzie */
+  ()=>{const post=pick(FRIEND_POSTS);const p=phoneState();
+    p.feedExtra.unshift({who:post.who,img:post.img,cap:post.cap,
+      likes:Math.round(rnd(40,420)),comments:[],t:fmtClock(),day:S().day});
+    p.feedExtra=p.feedExtra.slice(0,12);N().save();
+    pushNotif("instagram","Instagram",PEOPLE[post.who].handle+
+      " dodał(a) nowy post 📸","instagram");},
   ()=>pushNotif("zappka","Żappka","masz "+phoneState().zappsy+
     " żappsów — kawa za żappsy czeka ☕","zappka"),
   ()=>pushNotif("bank","Bank",pick([
     "wpłata z Artii zaksięgowana 💰","przypomnienie: czynsz za kilka dni",
-    "cel Paryż: "+S().paris+" / 2500 zł 🗼"]),"bank"),
-  ()=>pushNotif("calendar","Kalendarz",S().day<7?
+    "cel Paryż: "+S().paris+" / 2500 zł 🗼",
+    "saldo: "+S().money+" zł. nadia, kosmetyki poczekają? 💄"]),"bank"),
+  ()=>pushNotif("calendar","Kalendarz",S().day<7&&S().mode!=="freeplay"?
     "wielki pokaz za "+(7-S().day)+" dni — próba w Artii 💃":
     "dziś wielki pokaz w teatrze! 🌟","calendar"),
   ()=>pushNotif("tiktok","TikTok",pick([
     "twoja rolka z tańcem rośnie 📈","basia polubiła twoją rolkę",
-    "nowy trend taneczny — nagraj swoją wersję"]),"tiktok"),
+    "nowy trend taneczny — nagraj swoją wersję",
+    "maja skomentowała twoją rolkę: ogień 🔥"]),"tiktok"),
+  /* kontekst: pogoda */
+  ()=>S().weather==="rain"?pushNotif("messages","julia",
+    "Nadia, leje. Parasol i kurtka, bez dyskusji ☔","messages"):null,
+  ()=>S().weather==="sun"?pushNotif("messages","basia",
+    "słońce!! bulwary po zajęciach? ☀️","messages"):null,
+  ()=>S().weather==="snow"?pushNotif("messages","piotrek",
+    "śnieg. ubierz się ciepło, nadia ❄️","messages"):null,
+  /* kontekst: pora dnia */
+  ()=>{const h=S().minutes/60;
+    return h>=21?pushNotif("messages","piotrek",
+      "nocny dyżur. śpij dobrze, nadia 🌙","messages"):
+      h<10?pushNotif("messages","julia",
+      "Dzień dobry. Zajęcia dziś bez zmian, woda i śniadanie ✔","messages"):null;},
+  /* kontekst: potrzeby */
+  ()=>S().needs&&S().needs.sytosc<35?pushNotif("zappka","Żappka",
+    "głodna? hot-dog za żappsy czeka 🌭","zappka"):null,
+  ()=>S().needs&&S().needs.energia<35?pushNotif("messages","oliwia",
+    "wyglądasz na zmęczoną. sen to najlepszy suplement 😴","messages"):null,
+  ()=>S().needs&&S().needs.nastroj<35?pushNotif("messages","piotrek",
+    "ej. widzę, że coś nie tak. jestem, gadaj ❤️","messages"):null,
+  /* kontekst: relacje i streaki */
+  ()=>{const p=phoneState();const who=pick(Object.keys(p.streaks));
+    return (p.streaks[who]||0)>=7?pushNotif("snapchat","Snapchat",
+      "streak z "+who+" 🔥"+p.streaks[who]+" — nie pozwól mu umrzeć!","snapchat"):null;},
+  ()=>S().rel&&S().rel.piotrek>=75?pushNotif("messages","piotrek",
+    pick(["tęsknię. tak po prostu","kawa jutro? taka jak lubisz",
+      "nie znikaj mi bez wieści, dobra?"]),"messages"):null,
+  /* kontekst: miejsce */
+  ()=>S().loc==="artia"||S().loc==="artiaRec"?pushNotif("instagram","Instagram",
+    "dzieciaki z artii oznaczyły cię w relacji 💃","instagram"):null,
+  ()=>S().loc==="bulwary"?pushNotif("snapchat","Snapchat",
+    "basia: złapałaś zachód?? wyślij snapa 🌅","snapchat"):null,
+  /* kontekst: bateria i pokaz */
+  ()=>phoneState().battery<30?pushNotif("settings","Bateria",
+    phoneState().battery+"% — ładowarka w salonie, nadia 🔌","settings"):null,
+  ()=>S().day>=5&&S().day<=7&&S().mode!=="freeplay"?pushNotif("messages","maja",
+    "pokaz już blisko. twoja choreo da radę, nadia ✨","messages"):null,
 ];
+let lastNotifIdx=-1;
+function fireNotif(){
+  /* anty-powtórka: nie ten sam builder dwa razy z rzędu;
+     buildery kontekstowe zwracają null, gdy nie pasują — próbuj dalej */
+  for(let tries=0;tries<8;tries++){
+    const i=Math.floor(Math.random()*NOTIF_BUILDERS.length);
+    if(i===lastNotifIdx)continue;
+    const r=NOTIF_BUILDERS[i]();
+    if(r){lastNotifIdx=i;return r;}
+  }
+  return NOTIF_BUILDERS[2]();
+}
 function scheduleNotifs(){
   clearTimeout(notifTimer);
   const loop=()=>{
     if(N()&&N().started&&document.visibilityState==="visible"){
       if(Math.random()<0.16)incomingCall(pick(["piotrek","piotrek","basia","julia"]));
-      else pick(NOTIF_POOL)();
+      else fireNotif();
     }
     notifTimer=setTimeout(loop,rnd(40000,95000));
   };
@@ -306,29 +397,64 @@ function publishInstagram(img,caption,asStory){
   },rnd(9000,15000));
   return post;
 }
-function publishSnap(img,caption,filter){
+function publishSnap(img,caption,filter,to){
   const p=phoneState();
-  p.snaps.unshift({from:"nadia",img,text:caption||"",filter:filter||"none",
-    t:fmtClock(),day:S().day,seen:true,story:true});
+  const recipient=to&&to!=="story"?to:null;
+  p.snaps.unshift({from:"nadia",to:recipient||"story",img,text:caption||"",
+    filter:filter||"none",t:fmtClock(),day:S().day,seen:true,story:!recipient});
   p.snaps=p.snaps.slice(0,24);
   saveToGallery(img,"snapchat");
   N().advance(5);N().need("spoleczne",6);N().save();
   setTimeout(()=>{
-    const who=pick(["piotrek","basia","julia"]);
+    const who=recipient||pick(["piotrek","basia","julia"]);
     p.streaks[who]=(p.streaks[who]||0)+1;
-    p.snaps.unshift({from:who,img:PEOPLE[who].img,text:pick(SNAP_TEXTS),
-      filter:"none",t:fmtClock(),day:S().day,seen:false});
-    pushNotif("snapchat","Snapchat",who+" odpowiedział(a) na twoje story 👻 streak "+
-      p.streaks[who]+" 🔥","snapchat");
-    N().save();
-    if(isOpen&&screen==="snapchat")renderScreen();
+    /* odpowiedź: snap ze sceny + czasem wiadomość w głosie postaci */
+    snapshot(sceneImg=>{
+      p.snaps.unshift({from:who,img:sceneImg||PEOPLE[who].img,
+        text:pick(SNAP_TEXTS_BY[who]||SNAP_TEXTS),
+        filter:"none",t:fmtClock(),day:S().day,seen:false});
+      p.snaps=p.snaps.slice(0,24);
+      pushNotif("snapchat","Snapchat",who+" odpowiedział(a) na "+
+        (recipient?"twojego snapa":"twoje story")+" 👻 streak "+
+        p.streaks[who]+" 🔥","snapchat");
+      N().save();
+      if(isOpen&&screen==="snapchat")renderScreen();
+    });
   },rnd(12000,22000));
 }
 function receiveSnap(who){
   const p=phoneState();
-  p.snaps.unshift({from:who,img:PEOPLE[who].img,text:pick(SNAP_TEXTS),
-    filter:pick(["none","hearts","neon","vintage"]),t:fmtClock(),day:S().day,seen:false});
-  p.snaps=p.snaps.slice(0,24);N().save();
+  /* v8.3: przychodzący snap to zdjęcie sceny, nie portret postaci */
+  snapshot(sceneImg=>{
+    p.snaps.unshift({from:who,img:sceneImg||PEOPLE[who].img,
+      text:pick(SNAP_TEXTS_BY[who]||SNAP_TEXTS),
+      filter:pick(["none","hearts","neon","vintage"]),t:fmtClock(),day:S().day,seen:false});
+    p.snaps=p.snaps.slice(0,24);N().save();
+    if(isOpen&&screen==="snapchat")renderScreen();
+  });
+}
+/* v8.3: integracja ze światem — wydarzenie w grze → wiadomość po czasie.
+   kind: meet (spotkanie), quarrel (kłótnia), apology, photo, show */
+function phoneEvent(kind,who){
+  if(!who||!PEOPLE[who])return;
+  const p=phoneState();
+  const lines={
+    meet:["miło było cię widzieć dziś 💚","ej, dobrze było pogadać na żywo",
+      "następnym razem kawa, umowa?"],
+    quarrel:["ej. nie chcę, żebyśmy tak kończyły dzień. przepraszam",
+      "myślę o tamtej rozmowie. pogadajmy spokojnie, dobra?"],
+    apology:["dobra, już mi przeszło. kawa na zgodę? ☕"],
+    photo:["widziałam twoje zdjęcie. ogień 🔥","to zdjęcie!! warszawa twoja 💚"],
+    show:["powodzenia na pokazie, będę w pierwszym rzędzie 🌟"],
+  };
+  const pool=lines[kind];if(!pool)return;
+  setTimeout(()=>{
+    if(!N()||!N().started)return;
+    const msg=pick(pool);
+    p.dmExtra[who]=p.dmExtra[who]||[];
+    p.dmExtra[who].push([who,msg,{t:fmtClock()}]);N().save();
+    pushNotif("messages",who,msg,"messages");
+  },rnd(25000,60000));
 }
 
 /* ---------- render: status / blokada / home / shade ---------- */
@@ -409,8 +535,9 @@ function igPostHTML(post,i,mine){
   const person=PEOPLE[who];
   const liked=phoneState().liked[(mine?"mine":"seed")+i];
   return `<article class="igPost">
-    <header><img class="avatar" src="${person.img}" alt="">
-      <div><b>${person.handle}</b><span>${mine?"Warszawa · "+post.t:"Warszawa"}</span></div>
+    <header><img class="avatar" src="${person.img}" alt=""
+      ${mine?"":`data-act="igUser" data-arg="${who}"`}>
+      <div ${mine?"":`data-act="igUser" data-arg="${who}"`}><b>${person.handle}</b><span>${mine?"Warszawa · "+post.t:"Warszawa"}</span></div>
       <span class="igDots">•••</span></header>
     <img class="igImg" src="${esc(post.img)}" alt="" data-act="likePost" data-arg="${mine?"mine":"seed"}:${i}">
     <div class="igActions">
@@ -432,10 +559,40 @@ function screenInstagram(tab){
       <img src="${PEOPLE[w].img}" alt=""><span>${w==="nadia"?"twoja relacja":PEOPLE[w].handle}</span>
     </button>`).join("");
   let body="";
-  if(tab==="feed"){
+  if(storyView){
+    const who=storyView;
+    body=`<div class="storyView">
+      <img src="${PEOPLE[who].img}" alt="">
+      <div class="storyText"><b>${PEOPLE[who].handle}</b>
+      <span>${esc(pick(STORY_POOL[who]||STORY_POOL.nadia))}</span></div>
+      <div class="phBtnRow">
+        <button class="phBtn primary" data-act="storyReact" data-arg="${who}">❤️ reaguj</button>
+        <button class="phBtn" data-act="storyClose">zamknij</button>
+      </div></div>`;
+  }else if(tab==="feed"){
     body=`<div class="stories">${stories}</div>`+
       p.posts.filter(x=>!x.story).map((post,i)=>igPostHTML(post,i,true)).join("")+
+      (p.feedExtra||[]).map((post,i)=>igPostHTML(post,"x"+i,false)).join("")+
       FEED_SEED.map((post,i)=>igPostHTML(post,i,false)).join("");
+  }else if(tab&&tab.startsWith("user:")){
+    const who=tab.slice(5),person=PEOPLE[who];
+    const following=!!p.following[who];
+    const theirPosts=(p.feedExtra||[]).filter(x=>x.who===who)
+      .concat(FEED_SEED.filter(x=>x.who===who));
+    body=`<div class="igProfile">
+      <img class="igAvatarBig" src="${person.img}" alt="">
+      <div class="igStats">
+        <div><b>${theirPosts.length+9}</b><span>postów</span></div>
+        <div><b>${following?1284:1283}</b><span>obserwujących</span></div>
+        <div><b>212</b><span>obserwowanych</span></div>
+      </div></div>
+      <p class="igBio"><b>${person.handle}</b> ✨<br>${esc(pick(STORY_POOL[who]||[""]))}</p>
+      <div class="phBtnRow">
+        <button class="phBtn ${following?"":"primary"}" data-act="followToggle" data-arg="${who}">
+          ${following?"obserwujesz ✔":"obserwuj"}</button>
+        <button class="phBtn" data-act="openDM" data-arg="${who}">wiadomość</button>
+      </div>
+      <div class="igGrid">${theirPosts.map(post=>`<img src="${esc(post.img)}" alt="">`).join("")}</div>`;
   }else if(tab==="profile"){
     const mine=p.posts;
     body=`<div class="igProfile">
@@ -517,7 +674,7 @@ function sendDM(who){
   /* realistyczny czat: wyświetlono → pisanie → seria odpowiedzi */
   const mem=p.dmMemory[who]=p.dmMemory[who]||{};
   const res=window.ChatEngine
-    ?ChatEngine.reply(who,text,mem,{day:S().day,loc:S().loc})
+    ?ChatEngine.reply(who,text,mem,N().chatCtx?N().chatCtx(who):{day:S().day,loc:S().loc})
     :{messages:[pick(REPLIES[who]||["dobra, ogarniam"])],effects:{rel:1,mood:1}};
   setTimeout(()=>{mine[2].seen=true;
     if(Math.random()<0.3)mine[2].reaction="❤️";
@@ -549,27 +706,52 @@ function sendDM(who){
     setTimeout(()=>N().toast("📅 dodano do kalendarza: "+fx.plan.what+" z "+who+
       ", "+fx.plan.where+", "+fx.plan.when),delay+300);
   }
+  if(res.analysis&&(res.analysis.intent==="quarrel"||res.analysis.intent==="apology"))
+    phoneEvent(res.analysis.intent,who);
   N().save();
 }
 
 /* ---------- SNAPCHAT / APARAT ---------- */
-let camShot=null;
+let camShot=null,snapTo="story",livePreviewTimer=null,storyView=null;
+function stopLivePreview(){
+  if(livePreviewTimer){clearInterval(livePreviewTimer);livePreviewTimer=null;}
+}
+function startLivePreview(){
+  stopLivePreview();
+  const tick=()=>{
+    if(!isOpen||camShot||document.hidden){stopLivePreview();return;}
+    const prev=$("camPreview")||$("igPreview");
+    if(!prev){stopLivePreview();return;}
+    snapshot(img=>{
+      const el=$("camPreview")||$("igPreview");
+      if(el&&isOpen&&!camShot)
+        el.innerHTML=`<img src="${img}" style="filter:${FILTERS[camFilter]}" alt="">
+          <div class="camLive">● podgląd na żywo</div>`;
+    });
+  };
+  tick();
+  livePreviewTimer=setInterval(tick,1200);
+}
 function cameraHTML(app){
   return `<div class="camWrap">
     <div class="camPreview big" id="camPreview">
       ${camShot?`<img src="${camShot}" style="filter:${FILTERS[camFilter]}" alt="">
         ${camFilter==="hearts"?'<div class="camOverlay hearts">💗 💖 💗</div>':""}
         ${camCaption?`<div class="camCaption">${esc(camCaption)}</div>`:""}`
-        :`<span>kamera patrzy na scenę 3d 📸<br>zrób zdjęcie, dodaj filtr i napis</span>`}
+        :`<span>podgląd na żywo ze sceny 3d 📸<br>ustaw kadr, dodaj filtr i napis</span>`}
     </div>
     <div class="filterRow">${Object.keys(FILTERS).map(f=>
       `<button class="${camFilter===f?"on":""}" data-act="setFilter" data-arg="${f}">${FILTER_LABEL[f]}</button>`).join("")}</div>
     <input id="camCaptionInput" class="phInput" placeholder="napis na zdjęciu…" maxlength="60"
       value="${esc(camCaption)}">
+    ${app==="snapchat"?`<div class="filterRow snapToRow">
+      ${["story","piotrek","basia","julia","oliwia","maja"].map(w=>
+        `<button class="${snapTo===w?"on":""}" data-act="snapTo" data-arg="${w}">${w==="story"?"👻 story":w}</button>`).join("")}
+    </div>`:""}
     <div class="phBtnRow">
       <button class="phBtn" data-act="shoot">📸 zdjęcie</button>
       ${app==="snapchat"
-        ?`<button class="phBtn primary" data-act="snapPublish">👻 wyślij na story</button>`
+        ?`<button class="phBtn primary" data-act="snapPublish">👻 wyślij ${snapTo==="story"?"na story":"do: "+snapTo}</button>`
         :`<button class="phBtn" data-act="camSave">💾 do galerii</button>
           <button class="phBtn primary" data-act="camPublishIG">Instagram</button>`}
     </div></div>`;
@@ -1002,13 +1184,9 @@ function renderScreen(){
   const el=$("phoneScreen");if(!el)return;
   el.innerHTML=(SCREENS[screen]||screenHome)();
   const chat=$("chatBody");if(chat)chat.scrollTop=chat.scrollHeight;
-  if(screen==="instagram"&&screenParam==="new"&&!camShot){
-    snapshot(img=>{
-      const prev=$("igPreview");
-      if(prev&&screen==="instagram")prev.innerHTML=`<img src="${img}" alt="">`;
-      camShot=img;
-    });
-  }
+  const camScreen=screen==="camera"||screen==="snapchat"||
+    (screen==="instagram"&&screenParam==="new");
+  if(camScreen&&!camShot)startLivePreview();else stopLivePreview();
 }
 function go(newScreen,param){
   screen=newScreen;screenParam=param==null?null:param;
@@ -1037,6 +1215,7 @@ function openPhoneApp(app){
   ding(1046);
 }
 function closePhone(){
+  stopLivePreview();
   isOpen=false;shadeOpen=false;screen="lock";screenParam=null;
   $("phoneWrap").classList.add("hidden");
 }
@@ -1075,16 +1254,45 @@ document.addEventListener("click",e=>{
     case "igTab":go("instagram",arg);break;
     case "snapTab":go("snapchat",arg);break;
     case "viewStory":{
-      const who=arg;
-      N().toast(who==="nadia"?"twoja relacja 💚":who+": "+pick(SNAP_TEXTS));
+      storyView=arg;p.storySeen[arg]=1;N().save();
       if(window.G3D&&window.G3D.ready)window.G3D.burstAtPlayer(0xff8fab,10);
-      break;}
+      renderScreen();break;}
+    case "storyClose":storyView=null;renderScreen();break;
+    case "storyReact":{
+      const who=arg;storyView=null;
+      if(who!=="nadia"){
+        p.dmExtra[who]=p.dmExtra[who]||[];
+        p.dmExtra[who].push(["nadia","❤️ twoja relacja!!",{t:fmtClock(),seen:true}]);
+        N().need("spoleczne",4);N().save();
+        setTimeout(()=>phoneEvent("photo",who),rnd(8000,20000));
+      }
+      N().toast("reakcja wysłana ❤️");renderScreen();break;}
+    case "igUser":go("instagram","user:"+arg);break;
+    case "followToggle":{
+      const who=arg;
+      p.following[who]=!p.following[who];N().save();
+      N().toast(p.following[who]?"obserwujesz @"+PEOPLE[who].handle+" ✔":
+        "nie obserwujesz już @"+PEOPLE[who].handle);
+      renderScreen();break;}
     case "likePost":{
       const [kind,i]=arg.split(":");
       const key=kind+i;
       p.liked[key]=!p.liked[key];N().save();renderScreen();ding(1318);
       break;}
-    case "commentPost":N().toast("komentarz: "+pick(COMMENT_POOL));break;
+    case "commentPost":{
+      const [kind,i]=arg.split(":");
+      const post=kind==="mine"?p.posts.filter(x=>!x.story)[+i]:
+        String(i).startsWith("x")?(p.feedExtra||[])[+String(i).slice(1)]:FEED_SEED[+i];
+      if(post){
+        post.comments=post.comments||[];
+        const myComment=pick(["ogień 🔥","kocham to 💚","nadiaaa, czekamy na więcej",
+          "warszawa twoja ✨","jak zawsze klasa"]);
+        post.comments.push(["nadia",myComment]);
+        N().need("spoleczne",3);N().save();renderScreen();
+        if(kind!=="mine"&&post.who&&Math.random()<0.6)
+          setTimeout(()=>phoneEvent("photo",post.who),rnd(10000,30000));
+      }
+      break;}
     case "sharePost":N().toast("udostępnione ekipie ➤");N().need("spoleczne",3);break;
     case "savePost":N().toast("zapisane w kolekcji 🔖");break;
     case "openDM":go("dm",arg);break;
@@ -1113,12 +1321,14 @@ document.addEventListener("click",e=>{
       snapshot(img=>{camShot=img;renderScreen();ding(1568);
         if(navigator.vibrate)navigator.vibrate(20);});
       break;}
+    case "snapTo":{snapTo=arg;renderScreen();break;}
     case "snapPublish":{
       const inp=$("camCaptionInput");if(inp)camCaption=inp.value;
       const finish=img=>{
-        publishSnap(img,camCaption,camFilter);
+        publishSnap(img,camCaption,camFilter,snapTo);
         camShot=null;camCaption="";
-        N().toast("snap na story 👻 streaki rosną 🔥");
+        N().toast(snapTo==="story"?"snap na story 👻 streaki rosną 🔥":
+          "snap wysłany do: "+snapTo+" 👻");
         go("snapchat","inbox");
       };
       if(camShot)finish(camShot);else snapshot(finish);
@@ -1145,7 +1355,7 @@ document.addEventListener("click",e=>{
         N().toast("post opublikowany 📸");go("instagram","profile");}
       break;}
     case "galleryPublishSnap":{
-      const g=p.gallery[+arg];if(g){publishSnap(g.img,"",camFilter);
+      const g=p.gallery[+arg];if(g){publishSnap(g.img,"",camFilter,snapTo);
         N().toast("snap na story 👻");go("snapchat","inbox");}
       break;}
     case "galleryDelete":p.gallery.splice(+arg,1);N().save();go("gallery");break;
@@ -1249,7 +1459,7 @@ else initPhone();
 window.openPhone=function(tab){openPhoneApp(tab);};
 window.PHONE={
   get open(){return isOpen;},
-  open:openPhoneApp,close:closePhone,charge,pushNotif,
+  open:openPhoneApp,close:closePhone,charge,pushNotif,event:phoneEvent,
   notify:(app,title,body)=>pushNotif(app,title,body,app),
 };
 })();
