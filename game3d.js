@@ -12,7 +12,7 @@ const isTouch=matchMedia("(pointer:coarse)").matches;
 
 /* ---------- układ świata: pozycje lokacji (x,z), obrót startowy ---------- */
 const LOC_POS={
-  home:[-128,2,2.6], bedroom:[-119,7,3.1], kitchen:[-116,-7.5,-1.6],
+  home:[-124,-0.5,2.6], bedroom:[-119,7,3.1], kitchen:[-116,-7.5,-1.6],
   bathroom:[-113,7,3.1], makeup:[-116,-0.5,-1.6],
   artia:[-77,0,1.6], artiaRec:[-88,2,-1.6], locker:[-67,0,1.6],
   street:[6,7,3.1], oldtown:[-6,-24,0], cafe:[-14,10,3.1], restaurant:[18,10,3.1],
@@ -1089,7 +1089,7 @@ function buildWorld(){
 /* ---------- POSTACIE W ŚWIECIE / NPC ---------- */
 function buildCharacters(){
   player=buildCharacter("nadia");
-  player.body.x=-128;player.body.z=2;player.root.position.set(-128,0,2);player.root.visible=true;
+  player.body.x=-124;player.body.z=-0.5;player.root.position.set(-124,0,-0.5);player.root.visible=true;
   applyOutfit3D(player,OUTFIT3D["09"],"09");applyMakeup3D(player,"09");
   scene.add(player.root);
   for(const who of["piotrek","julia","basia","oliwia","maja"]){
