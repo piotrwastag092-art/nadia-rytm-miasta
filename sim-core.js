@@ -148,3 +148,75 @@ export function groundHeightAt(x,z,bridge,stage){
     y=Math.max(y,stage.h);
   return y;
 }
+
+/* ---------- v8.2: piesi przechodnie (trasy chodnikowe) ----------
+   Zamknięte pętle po istniejących ulicach/strefach miasta (współrzędne
+   świata game3d.js): chodniki wzdłuż głównych ulic, bulwary, park,
+   Stare Miasto i Łazienki. Czysta matematyka — testowalna w Node. */
+export const PED_ROUTES=[
+  /* chodniki wzdłuż ulicy poziomej (z=±5.6, poza torami tramwajowymi) */
+  [[-28,5.6],[30,5.6],[30,-5.6],[-28,-5.6]],
+  /* chodniki wzdłuż ulicy pionowej (x=±5.6) */
+  [[5.6,-30],[5.6,30],[-5.6,30],[-5.6,-30]],
+  /* bulwary nad Wisłą (promenada x≈55–58, poza ławkami i barierką) */
+  [[58.4,-38],[58.4,38],[54.8,38],[54.8,-38]],
+  /* park: alejki wokół fontanny */
+  [[-46,28],[-22,28],[-22,16],[-46,16]],
+  /* Stare Miasto: deptak przed kamienicami */
+  [[-20,-29],[8,-29],[8,-24],[-20,-24]],
+  /* Łazienki: alejka przed Pałacem na Wodzie */
+  [[24,24],[44,24],[44,32],[24,32]],
+];
+export function routeLength(route){
+  let len=0;
+  for(let i=0;i<route.length;i++){
+    const a=route[i],b=route[(i+1)%route.length];
+    len+=Math.hypot(b[0]-a[0],b[1]-a[1]);
+  }
+  return len;
+}
+/* Punkt na zamkniętej trasie po przebyciu `dist` metrów (zawija się).
+   Zwraca {x,z,heading} — heading w konwencji gry: atan2(dx,dz). */
+export function routePoint(route,dist){
+  const total=routeLength(route);
+  let d=((dist%total)+total)%total;
+  for(let i=0;i<route.length;i++){
+    const a=route[i],b=route[(i+1)%route.length];
+    const seg=Math.hypot(b[0]-a[0],b[1]-a[1]);
+    if(d<=seg||i===route.length-1){
+      const t=seg>0?clamp(d/seg,0,1):0;
+      return {x:a[0]+(b[0]-a[0])*t,z:a[1]+(b[1]-a[1])*t,
+        heading:Math.atan2(b[0]-a[0],b[1]-a[1])};
+    }
+    d-=seg;
+  }
+  return {x:route[0][0],z:route[0][1],heading:0};
+}
+/* Ilu pieszych ambientowych dla presetu jakości (gęstość miasta). */
+export const PED_COUNTS={low:6,medium:10,high:16,ultra:24};
+export function pedCountForPreset(name){
+  return PED_COUNTS[name]!=null?PED_COUNTS[name]:PED_COUNTS.medium;
+}
+
+/* ---------- v8.2: stabilne cienie słońca ----------
+   Środek frustum cieni przyciągany do siatki texeli mapy cieni, żeby
+   cienie nie „pływały”/migotały, gdy kamera cieni podąża za graczem. */
+export function snapShadowCenter(x,z,halfExtent,mapSize){
+  const texel=(2*halfExtent)/Math.max(1,mapSize);
+  return {x:Math.round(x/texel)*texel,z:Math.round(z/texel)*texel,texel};
+}
+
+/* ---------- v8.2: walidacja zapisanej pozycji 3D ----------
+   Akceptuje tylko skończone liczby w granicach świata gry; zwraca
+   znormalizowaną kopię albo null (uszkodzony zapis = start z lokacji). */
+export const WORLD_BOUNDS={minX:-140,maxX:170,minZ:-65,maxZ:65};
+export function validatePos3D(pos){
+  if(!pos||typeof pos!=="object"||Array.isArray(pos))return null;
+  const {x,z}=pos;
+  if(typeof x!=="number"||typeof z!=="number"||!isFinite(x)||!isFinite(z))return null;
+  if(x<WORLD_BOUNDS.minX||x>WORLD_BOUNDS.maxX||z<WORLD_BOUNDS.minZ||z>WORLD_BOUNDS.maxZ)return null;
+  let heading=(typeof pos.heading==="number"&&isFinite(pos.heading))?pos.heading:0;
+  heading=angleDelta(0,heading);
+  const loc=(typeof pos.loc==="string"&&pos.loc)?pos.loc:null;
+  return {x,z,heading,loc};
+}

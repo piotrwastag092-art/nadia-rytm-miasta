@@ -5,7 +5,9 @@
 import * as THREE from "three";
 import {GLTFLoader} from "./lib/GLTFLoader.js";
 import {clamp,lerp,angleDelta,turnToward,makeBody,stepBody,jump,collideAll,
-        stepProp,pushProp,messCount,OUTFIT3D,groundHeightAt} from "./sim-core.js";
+        stepProp,pushProp,messCount,OUTFIT3D,groundHeightAt,
+        PED_ROUTES,routeLength,routePoint,pedCountForPreset,
+        snapShadowCenter,validatePos3D} from "./sim-core.js";
 
 const N=()=>window.NADIA;
 const $=id=>document.getElementById(id);
@@ -28,6 +30,15 @@ const groundY=(x,z)=>groundHeightAt(x,z,BRIDGE,STAGE);
 
 /* ---------- renderer / scena ---------- */
 let renderer,scene,camera,sun,hemi,moon,stars,skyDome,water,neonLight;
+const sunDirVec=new THREE.Vector3(0.55,0.72,0.42).normalize(); /* v8.2: stały kierunek słońca, frustum podąża za graczem ze snapem */
+const SHADOW_HALF=42;
+function updateSunShadow(){
+  if(!sun||!player)return;
+  const snapped=snapShadowCenter(player.body.x,player.body.z,SHADOW_HALF,sun.shadow.mapSize.x);
+  sun.target.position.set(snapped.x,0,snapped.z);
+  sun.position.set(snapped.x+sunDirVec.x*120,sunDirVec.y*120,snapped.z+sunDirVec.z*120);
+  sun.target.updateMatrixWorld();
+}
 const colliders=[],interactables=[],doors=[],props=[],messItems=[],lampGlows=[];
 let started=false,quality=1;
 /* v8.0: Rapier (fizyka) + postprocessing; oba z fallbackiem */
@@ -35,13 +46,19 @@ let RAPIER=null,physWorld=null,physChar=null,physCharCol=null,physReady=false,ph
 let composer=null,gtaoPass=null,bloomPass=null,postReady=false,postLevel=2;
 /* v8.1: ustawienia jakości (Auto/Niska/Średnia/Wysoka/Ultra), zapis w
    localStorage "nadia-settings-v1" — niezależnie od zapisu gry.
-   post: 0=zwykły render, 1=bloom+SMAA, 2=GTAO+bloom+SMAA. */
+   post: 0=zwykły render, 1=bloom+SMAA, 2=GTAO+bloom+SMAA.
+   v8.2 (wydajność): niższe limity pixelRatio, GTAO tylko Wysoka/Ultra
+   (w połowie rozdzielczości), zasięg widoczności i cieni wg presetu,
+   Auto dynamicznie skaluje rozdzielczość wg czasu klatki. */
 const QUALITY_PRESETS={
-  low:   {pixelRatio:1,   shadows:false,shadowSize:1024,post:0,antialias:false},
-  medium:{pixelRatio:1.5, shadows:true, shadowSize:1024,post:1,antialias:true},
-  high:  {pixelRatio:2,   shadows:true, shadowSize:2048,post:2,antialias:true},
-  ultra: {pixelRatio:2.5, shadows:true, shadowSize:4096,post:2,antialias:true},
+  low:   {pixelRatio:1,   shadows:false,shadowSize:1024,post:0,antialias:false,pedestrians:6, viewDist:58, shadowDist:0,  aniso:1},
+  medium:{pixelRatio:1.25,shadows:true, shadowSize:1024,post:1,antialias:true, pedestrians:10,viewDist:78, shadowDist:46, aniso:2},
+  high:  {pixelRatio:1.5, shadows:true, shadowSize:2048,post:2,antialias:true, pedestrians:16,viewDist:112,shadowDist:62, aniso:4},
+  ultra: {pixelRatio:2,   shadows:true, shadowSize:2048,post:2,antialias:true, pedestrians:24,viewDist:155,shadowDist:80, aniso:8},
 };
+let dynScale=0.85;      /* dynamiczna rozdzielczość tylko w trybie Auto */
+let autoStep=0;         /* 0=pełny preset, 1=bez GTAO, 2=bez cieni (tylko Auto) */
+let autoGoodChecks=0;
 function storedQuality(){try{
   const q=(JSON.parse(localStorage.getItem("nadia-settings-v1")||"{}")||{}).quality;
   return ["auto","low","medium","high","ultra"].includes(q)?q:"auto";
@@ -53,30 +70,38 @@ function qualityPreset(){
   const weak=isTouch||(navigator.hardwareConcurrency||8)<=4;
   return weak?QUALITY_PRESETS.medium:QUALITY_PRESETS.high;
 }
+function effectivePixelRatio(){
+  const pr=qualityPreset();
+  const scale=qualityMode==="auto"?dynScale:1;
+  return Math.max(0.55,Math.min(devicePixelRatio,pr.pixelRatio)*scale);
+}
 function applyQuality(){
   const pr=qualityPreset();
   quality=1;
   if(renderer){
-    const ratio=Math.min(devicePixelRatio,pr.pixelRatio);
+    const ratio=effectivePixelRatio();
     renderer.setPixelRatio(ratio);
     if(composer)composer.setPixelRatio(ratio);
-    renderer.shadowMap.enabled=pr.shadows&&!lowQuality;
+    renderer.shadowMap.enabled=pr.shadows&&!lowQuality&&autoStep<2;
   }
   if(sun){
-    sun.castShadow=pr.shadows&&!lowQuality;
+    sun.castShadow=pr.shadows&&!lowQuality&&autoStep<2;
     const size=isTouch?Math.min(pr.shadowSize,2048):pr.shadowSize;
     if(sun.shadow.mapSize.x!==size){
       sun.shadow.mapSize.set(size,size);
       if(sun.shadow.map){sun.shadow.map.dispose();sun.shadow.map=null;}
     }
   }
-  postLevel=pr.post;
+  postLevel=autoStep>=1?Math.min(pr.post,1):pr.post;
   if(gtaoPass)gtaoPass.enabled=postLevel>=2;
+  if(bloomPass)bloomPass.enabled=postLevel>=1;
+  cullT=0; /* wymuś przeliczenie widoczności wg nowego presetu */
   return getQuality();
 }
 function setQuality(level){
   if(!["auto","low","medium","high","ultra"].includes(level))return null;
   qualityMode=level;
+  dynScale=level==="auto"?0.85:1;autoStep=0;autoGoodChecks=0;
   try{const cur=JSON.parse(localStorage.getItem("nadia-settings-v1")||"{}")||{};
     cur.quality=level;localStorage.setItem("nadia-settings-v1",JSON.stringify(cur));}catch(e){}
   if(level!=="low"&&!postReady&&renderer&&scene&&camera)initPost();
@@ -86,9 +111,25 @@ function getQuality(){
   const pr=qualityPreset();
   return {mode:qualityMode,pixelRatio:renderer?renderer.getPixelRatio():Math.min(devicePixelRatio,pr.pixelRatio),
     shadows:!!(sun&&sun.castShadow),shadowSize:sun?sun.shadow.mapSize.x:pr.shadowSize,
-    postLevel,postReady};
+    postLevel,postReady,pedestrians:pedTargetCount(),
+    viewDist:pr.viewDist,dynScale:qualityMode==="auto"?+dynScale.toFixed(2):1,autoStep};
 }
 window.G3D={ready:false};
+const PERF_DEBUG=/[?&]perf=1/.test(location.search);
+let perfEl=null;
+function updatePerfOverlay(){
+  if(!PERF_DEBUG||!renderer)return;
+  if(!perfEl){
+    perfEl=document.createElement("div");
+    perfEl.style.cssText="position:fixed;left:8px;top:8px;z-index:9999;background:rgba(0,0,0,.65);color:#9f9;font:12px monospace;padding:6px 9px;border-radius:8px;pointer-events:none";
+    document.body.appendChild(perfEl);
+  }
+  const i=renderer.info;
+  perfEl.textContent=Math.round(fpsEMA)+" FPS · "+i.render.calls+" draw · "+
+    Math.round(i.render.triangles/1000)+"k tri · PR "+renderer.getPixelRatio().toFixed(2)+
+    " · "+qualityMode+(qualityMode==="auto"?" x"+dynScale.toFixed(2)+" s"+autoStep:"")+
+    " · piesi "+pedestrianInfo().visible+"/"+pedestrianInfo().target;
+}
 function showErr3D(err){let b=document.getElementById("err3d");
   if(!b){b=document.createElement("div");b.id="err3d";
     b.style.cssText="position:fixed;left:8px;bottom:8px;z-index:9999;background:#7a1020;color:#fff;padding:8px 12px;border-radius:10px;font:13px sans-serif;max-width:80vw";
@@ -118,7 +159,8 @@ function init(){
   const wrap=$("gl");
   const qPreset=qualityPreset();
   renderer=new THREE.WebGLRenderer({antialias:!lowQuality&&qPreset.antialias,powerPreference:"high-performance",failIfMajorPerformanceCaveat:false});
-  renderer.setPixelRatio(Math.min(devicePixelRatio,lowQuality?1:qPreset.pixelRatio));
+  renderer.setPixelRatio(lowQuality?1:effectivePixelRatio());
+  renderer.info.autoReset=false;
   renderer.setSize(innerWidth,innerHeight);
   renderer.shadowMap.enabled=!lowQuality&&qPreset.shadows;
   renderer.shadowMap.type=THREE.PCFSoftShadowMap;
@@ -136,8 +178,8 @@ function init(){
   sun.castShadow=!lowQuality&&qPreset.shadows;
   const shadowSize=isTouch?Math.min(qPreset.shadowSize,2048):qPreset.shadowSize;
   sun.shadow.mapSize.set(shadowSize,shadowSize);
-  sun.shadow.camera.left=-42;sun.shadow.camera.right=42;
-  sun.shadow.camera.top=42;sun.shadow.camera.bottom=-42;
+  sun.shadow.camera.left=-SHADOW_HALF;sun.shadow.camera.right=SHADOW_HALF;
+  sun.shadow.camera.top=SHADOW_HALF;sun.shadow.camera.bottom=-SHADOW_HALF;
   sun.shadow.camera.far=220; sun.shadow.bias=-0.0004; sun.shadow.normalBias=0.03; sun.shadow.radius=4;
   scene.add(sun); scene.add(sun.target);
   moon=new THREE.DirectionalLight(0x9db8ff,0); scene.add(moon); scene.add(moon.target);
@@ -172,8 +214,10 @@ function init(){
 
   buildWorld();
   buildDetailedProps();
+  registerCullable(scene);
   initEnvironment();
   buildCharacters();
+  applyQuality();
   setupInput();
   initPhysics();   /* async: Rapier; do tego czasu fizyka sim-core */
   initPost();      /* async: GTAO+bloom+SMAA; fallback zwykły render */
@@ -181,6 +225,7 @@ function init(){
     camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();
     renderer.setSize(innerWidth,innerHeight);
     if(composer)composer.setSize(innerWidth,innerHeight);
+    if(gtaoPass)gtaoPass.setSize(Math.ceil(innerWidth/2),Math.ceil(innerHeight/2));
   });
   window.G3D.ready=true;
   setTimeWeather(N()&&N().S?N().S.minutes:600,N()&&N().S?N().S.weather:"sun");
@@ -197,7 +242,7 @@ function canvasTex(key,w,h,draw,repeat){
   const t=new THREE.CanvasTexture(c);
   t.colorSpace=THREE.SRGBColorSpace;
   if(repeat){t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(repeat[0],repeat[1]);}
-  t.anisotropy=4;
+  t.anisotropy=Math.min(4,qualityPreset().aniso);
   texCache[key]=t;return t;
 }
 const woodTex=()=>canvasTex("wood",256,256,(g,w,h)=>{
@@ -278,7 +323,7 @@ function photoTex(name,rx=1,ry=1,fallback=null){
   const t=new THREE.TextureLoader().load("assets/tex/"+name+".webp",undefined,undefined,()=>{
     if(fallback){const f=fallback();t.image=f.image;t.needsUpdate=true;}
   });
-  t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=8;
+  t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=qualityPreset().aniso;
   t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(rx,ry);
   photoTexCache[key]=t;return t;
 }
@@ -294,27 +339,43 @@ function pbrTex(name,kind,rx,ry){
   if(pbrTexCache[key])return pbrTexCache[key];
   const t=new THREE.TextureLoader().load("assets/tex2/"+name+"-"+kind+".webp");
   if(kind==="diff")t.colorSpace=THREE.SRGBColorSpace;
-  t.anisotropy=8;t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(rx,ry);
+  t.anisotropy=qualityPreset().aniso;t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(rx,ry);
   pbrTexCache[key]=t;return t;
 }
+const texMatCache={};
 function texMat(name,rx,ry,rough=0.9,fallback=null,tint=0xffffff){
+  const key=name+"|"+rx+","+ry+"|"+rough+"|"+tint;
+  if(texMatCache[key])return texMatCache[key];
+  let m;
   if(PBR_SETS.has(name)){
-    return new THREE.MeshStandardMaterial({
+    m=new THREE.MeshStandardMaterial({
       map:pbrTex(name,"diff",rx,ry),
       normalMap:pbrTex(name,"nor",rx,ry),
       normalScale:new THREE.Vector2(0.85,0.85),
       roughnessMap:pbrTex(name,"rough",rx,ry),
       roughness:1,metalness:0,color:tint,envMapIntensity:0.35});
+  }else{
+    m=new THREE.MeshStandardMaterial({map:photoTex(name,rx,ry,fallback),
+      roughness:rough,metalness:0,color:tint,envMapIntensity:0.35});
   }
-  return new THREE.MeshStandardMaterial({map:photoTex(name,rx,ry,fallback),
-    roughness:rough,metalness:0,color:tint,envMapIntensity:0.35});
+  texMatCache[key]=m;return m;
 }
 
 /* ---------- pomocnicy budowy ---------- */
-const MAT=(color,rough=0.85,metal=0)=>new THREE.MeshStandardMaterial(
-  {color,roughness:rough,metalness:metal,envMapIntensity:0.35});
+const matCache={};
+const MAT=(color,rough=0.85,metal=0)=>{
+  const key=color+"|"+rough+"|"+metal;
+  if(!matCache[key])matCache[key]=new THREE.MeshStandardMaterial(
+    {color,roughness:rough,metalness:metal,envMapIntensity:0.35});
+  return matCache[key];
+};
+const geoCache={};
+function cachedGeo(key,make){
+  if(!geoCache[key])geoCache[key]=make();
+  return geoCache[key];
+}
 function box(parent,w,h,d,mat,x,y,z,o={}){
-  const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat);
+  const m=new THREE.Mesh(cachedGeo("b"+w+","+h+","+d,()=>new THREE.BoxGeometry(w,h,d)),mat);
   m.position.set(x,y,z); if(o.ry)m.rotation.y=o.ry;
   if(o.rx)m.rotation.x=o.rx; if(o.rz)m.rotation.z=o.rz;
   m.castShadow=o.shadow!==false&&h>0.35; m.receiveShadow=true;
@@ -323,7 +384,9 @@ function box(parent,w,h,d,mat,x,y,z,o={}){
   return m;
 }
 function cyl(parent,rt,rb,h,mat,x,y,z,o={}){
-  const m=new THREE.Mesh(new THREE.CylinderGeometry(rt,rb,h,o.seg||18),mat);
+  const seg=o.seg||14;
+  const m=new THREE.Mesh(cachedGeo("c"+rt+","+rb+","+h+","+seg,
+    ()=>new THREE.CylinderGeometry(rt,rb,h,seg)),mat);
   m.position.set(x,y,z);
   if(o.rx)m.rotation.x=o.rx; if(o.rz)m.rotation.z=o.rz; if(o.ry)m.rotation.y=o.ry;
   m.castShadow=o.shadow!==false&&h>0.4;m.receiveShadow=true;parent.add(m);
@@ -331,13 +394,15 @@ function cyl(parent,rt,rb,h,mat,x,y,z,o={}){
   return m;
 }
 function sph(parent,r,mat,x,y,z,o={}){
-  const m=new THREE.Mesh(new THREE.SphereGeometry(r,o.seg||20,Math.max(10,(o.seg||20)*0.75|0)),mat);
+  const seg=o.seg||16;
+  const m=new THREE.Mesh(cachedGeo("s"+r+","+seg,
+    ()=>new THREE.SphereGeometry(r,seg,Math.max(8,seg*0.75|0))),mat);
   m.position.set(x,y,z);
   if(o.sx||o.sy||o.sz)m.scale.set(o.sx||1,o.sy||1,o.sz||1);
   m.castShadow=o.shadow!==false;m.receiveShadow=true;parent.add(m);return m;
 }
 function plane(parent,w,h,mat,x,y,z,o={}){
-  const m=new THREE.Mesh(new THREE.PlaneGeometry(w,h),mat);
+  const m=new THREE.Mesh(cachedGeo("p"+w+","+h,()=>new THREE.PlaneGeometry(w,h)),mat);
   m.position.set(x,y,z);
   if(o.rx!=null)m.rotation.x=o.rx; if(o.ry)m.rotation.y=o.ry; if(o.rz)m.rotation.z=o.rz;
   m.receiveShadow=true;parent.add(m);return m;
@@ -427,7 +492,7 @@ const NPC_OUTFIT={
   maja:{top:0x55663f,bottom:0xb9cddd,shoes:0xffffff,sleeves:"layered",undershirt:0xf2f0ea,skirt:0,camo:true,wide:true},
 };
 function capsule(parent,r,len,mat,x,y,z,o={}){
-  const m=new THREE.Mesh(new THREE.CapsuleGeometry(r,len,6,14),mat);
+  const m=new THREE.Mesh(cachedGeo("cap"+r+","+len,()=>new THREE.CapsuleGeometry(r,len,4,10)),mat);
   m.position.set(x,y,z);
   if(o.rx)m.rotation.x=o.rx; if(o.rz)m.rotation.z=o.rz; if(o.ry)m.rotation.y=o.ry;
   if(o.sx||o.sy||o.sz)m.scale.set(o.sx||1,o.sy||1,o.sz||1);
@@ -442,14 +507,14 @@ function spriteTex(set,pose){
   const key=set+"-"+pose;
   if(!spriteTexCache[key]){
     const t=new THREE.TextureLoader().load("assets/sprites/"+key+".webp");
-    t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=8;
+    t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=qualityPreset().aniso;
     spriteTexCache[key]=t;
   }
   return spriteTexCache[key];
 }
 const CHAR_HEIGHT={nadia:1.68,piotrek:1.82,julia:1.72,basia:1.70,oliwia:1.66,maja:1.69};
 function buildCharacter(who){
-  const root=new THREE.Group();
+  const root=new THREE.Group();root.userData.noCull=true;
   const C={who,look:LOOK[who],root,body:makeBody(0,0,0.34),phase:Math.random()*6,
     action:null,actionT:0,actionDur:0,talkT:0,speed:0,heading:0,anchor:null,
     wanderT:0,target:null,spriteSet:who==="nadia"?"nadia-09":who,
@@ -602,12 +667,17 @@ function plant(parent,x,z,s=1){
       x+Math.cos(a)*0.16*s,0.75*s,z+Math.sin(a)*0.16*s,{rz:Math.cos(a)*0.55,rx:-Math.sin(a)*0.55});
   }
 }
+let lampLightCount=0;
 function lampPost(parent,x,z,withLight){
   cyl(parent,0.05,0.07,4.4,MAT(0x2e3238,0.5,0.6),x,2.2,z,{collide:true});
   const bulb=sph(parent,0.16,new THREE.MeshStandardMaterial(
     {color:0xfff3cf,emissive:0xffca7a,emissiveIntensity:0.15,roughness:0.4}),x,4.5,z);
   lampGlows.push(bulb.material);
-  if(withLight){
+  /* v8.2: prawdziwe światło tylko przy centrum/bulwarach i max 5 latarni —
+     każde PointLight kosztuje w każdym shaderze; reszta świeci emissive */
+  const central=(Math.abs(x)<=26&&Math.abs(z)<=7)||(x>55&&Math.abs(z)<=24);
+  if(withLight&&central&&lampLightCount<5){
+    lampLightCount++;
     const pl=new THREE.PointLight(0xffca7a,0,17,1.8);
     pl.position.set(x,4.4,z);parent.add(pl);lampGlows.push(pl);
   }
@@ -645,18 +715,44 @@ function loadModel(name){
   });
   return modelCache[name];
 }
+let fallbackIndex=null;
 function hideFallbackAt(list){
   if(!list)return;
-  scene.traverse(o=>{
-    if(!o.isMesh)return;
-    for(const [x,y,z] of list)
-      if(Math.abs(o.position.x-x)<0.02&&Math.abs(o.position.y-y)<0.02&&Math.abs(o.position.z-z)<0.02)
-        o.visible=false;
-  });
+  if(!fallbackIndex){
+    fallbackIndex=new Map();
+    scene.traverse(o=>{
+      if(!o.isMesh)return;
+      const key=o.position.x.toFixed(2)+","+o.position.y.toFixed(2)+","+o.position.z.toFixed(2);
+      if(!fallbackIndex.has(key))fallbackIndex.set(key,[]);
+      fallbackIndex.get(key).push(o);
+    });
+  }
+  for(const [x,y,z] of list){
+    const hits=fallbackIndex.get(x.toFixed(2)+","+y.toFixed(2)+","+z.toFixed(2))||[];
+    for(const o of hits){o.visible=false;o.userData.fallbackHidden=true;}
+  }
 }
-/* w = docelowa szerokość (m) albo o.h = docelowa wysokość; model stoi na y=0 */
+/* w = docelowa szerokość (m) albo o.h = docelowa wysokość; model stoi na y=0.
+   v8.2: kolejka ładowania — najpierw okolica startu (mieszkanie/Artia),
+   maks. 3 modele naraz, start po pierwszej klatce (bez blokowania gry). */
+const modelQueue=[];let modelLoading=0,modelQueueSorted=false,modelPumpTimer=null;
 function placeModel(name,x,z,ry,w,o={}){
-  loadModel(name).then(src=>{
+  modelQueue.push({name,x,z,ry,w,o,dist:Math.hypot(x+124,z)});
+  /* pierwszy start dopiero po zebraniu całej kolejki i pierwszej klatce */
+  if(!modelQueueSorted){
+    if(!modelPumpTimer)modelPumpTimer=setTimeout(()=>{modelPumpTimer=null;pumpModelQueue();},350);
+  }else pumpModelQueue();
+}
+function pumpModelQueue(){
+  if(modelLoading>=3||!modelQueue.length)return;
+  if(!modelQueueSorted){modelQueue.sort((a,b)=>a.dist-b.dist);modelQueueSorted=true;}
+  const job=modelQueue.shift();modelLoading++;
+  const done=()=>{modelLoading--;pumpModelQueue();};
+  placeModelNow(job).then(done,done);
+  pumpModelQueue();
+}
+async function placeModelNow({name,x,z,ry,w,o}){
+  await loadModel(name).then(src=>{
     if(!src)return; /* fallback bryłowy zostaje */
     const m=src.clone(true);
     const bb=new THREE.Box3().setFromObject(m),size=new THREE.Vector3();
@@ -673,6 +769,7 @@ function placeModel(name,x,z,ry,w,o={}){
       const mats=Array.isArray(n.material)?n.material:[n.material];
       for(const mt of mats)if(mt&&"envMapIntensity" in mt)mt.envMapIntensity=0.55;}});
     scene.add(wrap);
+    registerCullable(wrap);
     hideFallbackAt(o.hide);
   }).catch(err=>console.warn("[Nadia3D] placeModel",name,err));
 }
@@ -918,6 +1015,7 @@ function buildApartment(g){
     else if(kind==="shoes"){box(m,0.11,0.09,0.28,MAT(color,0.7),-0.1,0.05,0,{ry:0.5});
       box(m,0.11,0.09,0.28,MAT(color,0.7),0.14,0.05,0.1,{ry:-0.9});}
     else{cyl(m,0.05,0.05,0.24,MAT(color,0.4),0,0.06,0,{rz:Math.PI/2});}
+    m.userData.noCull=true;m.traverse(n=>n.userData.noCull=true);
     g.add(m);messItems.push(m);
   }
   /* popychane pudełka */
@@ -936,6 +1034,7 @@ function addProp(g,x,z,r,bounce,color,kind){
     cup.position.y=0;mesh.position.set(x,r,z);g.add(mesh);}
   else mesh=box(g,r*2,r*2,r*2,MAT(color,0.95),x,r,z);
   const p={mesh,x,y:r,z,vx:0,vy:0,vz:0,r,bounce,spin:0,kind};
+  if(p.mesh){p.mesh.userData.noCull=true;p.mesh.traverse(n=>n.userData.noCull=true);}
   props.push(p);return p;
 }
 
@@ -1205,6 +1304,7 @@ function buildCity(g){
   plane(tram,2.6,0.62,new THREE.MeshStandardMaterial({map:signTex("17 CENTRUM","#181818","#ffd166"),
     emissive:0xffffff,emissiveMap:signTex("17 CENTRUM","#181818","#ffd166"),emissiveIntensity:0.5}),
     5.56,2.5,0,{ry:Math.PI/2});
+  tram.userData.noCull=true;tram.traverse(n=>n.userData.noCull=true);
   tram.position.set(-40,0,2.1);g.add(tram);
 }
 
@@ -1320,6 +1420,45 @@ function buildWorld(){
   addCollider(20,-62,340,2);addCollider(20,62,340,2);
 }
 
+
+/* ---------- v8.2: widoczność wg odległości (culling stref) ----------
+   Cały świat jest w jednej scenie; frustum culling Three.js nie ukrywa
+   obiektów za kamerą wystarczająco tanio przy setkach meshów, a cienie
+   renderują rzucających z całego frustum. Rejestr statycznych meshów:
+   co 0,4 s ukrywamy dalekie (>viewDist presetu) i wyłączamy rzucanie
+   cienia poza shadowDist. Postacie/tramwaj/bałagan/rekwizyty pomijane. */
+const cullables=[];
+let cullT=0;
+function registerCullable(root){
+  root.traverse(o=>{
+    if(!o.isMesh||o.userData.noCull||o.userData.cullRegistered)return;
+    if(o===skyDome||o===stars||o===water)return;
+    o.userData.cullRegistered=true;
+    const wp=new THREE.Vector3();o.getWorldPosition(wp);
+    let radius=1;
+    if(o.geometry){
+      if(!o.geometry.boundingSphere)o.geometry.computeBoundingSphere();
+      const bs=o.geometry.boundingSphere;
+      if(bs)radius=bs.radius*Math.max(o.scale.x,o.scale.y,o.scale.z);
+    }
+    if(radius>45)return; /* podłoża/niebo: zawsze widoczne */
+    cullables.push({o,x:wp.x,z:wp.z,radius,cast:o.castShadow});
+  });
+}
+function updateCulling(dt){
+  cullT-=dt;if(cullT>0||!cullables.length)return;
+  cullT=0.4;
+  const pr=qualityPreset();
+  const cx=started&&player?player.body.x:camera.position.x;
+  const cz=started&&player?player.body.z:camera.position.z;
+  const view=pr.viewDist,shadowD=pr.shadowDist;
+  for(const c of cullables){
+    if(c.o.userData.fallbackHidden){c.o.visible=false;continue;}
+    const d=Math.hypot(c.x-cx,c.z-cz)-c.radius;
+    c.o.visible=d<view;
+    if(c.cast)c.o.castShadow=shadowD>0&&d<shadowD;
+  }
+}
 /* ---------- POSTACIE W ŚWIECIE / NPC ---------- */
 function buildCharacters(){
   player=buildCharacter("nadia");
@@ -1333,6 +1472,7 @@ function buildCharacters(){
     c.root.visible=false;scene.add(c.root);npcs[who]=c;
   }
   cat=buildCat();scene.add(cat.group);
+  buildPedestrians();
 }
 function npcAnchor(who){
   for(const loc of Object.keys(LOC_POS))
@@ -1381,6 +1521,116 @@ function updateNPC(c,dt,t){
   c.body.y=Math.max(c.body.y,groundY(c.body.x,c.body.z));
   c.speed=sp;
   animateChar(c,dt,t);
+}
+
+/* ---------- v8.2: PIESI PRZECHODNIE (żyjące miasto) ----------
+   Ambientowi mieszkańcy na pętlach chodnikowych (PED_ROUTES w sim-core):
+   istniejące sprite'y postaci z tintami i różnym wzrostem/prędkością.
+   Bez kolizji z graczem (omijają go / zwalniają), aktualizowani w pełni
+   tylko w pobliżu kamery, gęstość wg jakości, pory dnia i pogody. */
+const PED_SETS=["julia","basia","oliwia","maja","piotrek","nadia-pink","nadia-white","nadia-dress"];
+const PED_TINTS=[0xffffff,0xd8e2f2,0xf2d8c8,0xc8e2d0,0xe8d0e8,0xf2e6b8,0xb8c8e8,0xe8b8b8,0xd0d8c0,0xf8f0e0];
+const pedestrians=[];
+let pedDensityT=0,pedDensity=1,pedFrame=0;
+function pedTargetCount(){
+  const base=qualityPreset().pedestrians||pedCountForPreset("medium");
+  return Math.round(base*pedDensity);
+}
+function buildPedestrians(){
+  const whoCycle=["julia","basia","oliwia","maja","piotrek"];
+  for(let i=0;i<pedCountForPreset("ultra");i++){
+    const c=buildCharacter(whoCycle[i%whoCycle.length]);
+    c.spriteSet=PED_SETS[i%PED_SETS.length];c.spritePose="";
+    c.spriteMat.color.set(PED_TINTS[i%PED_TINTS.length]);
+    c.height=1.56+((i*37)%29)/100; /* 1.56–1.84 m, deterministyczna różnorodność */
+    const route=PED_ROUTES[i%PED_ROUTES.length];
+    const ped={c,route,routeLen:routeLength(route),
+      dist:(i*53.7)%routeLength(route),dir:i%3===2?-1:1,
+      speed:1.05+((i*29)%80)/100, /* 1.05–1.84 m/s */
+      lane:((i*17)%5-2)*0.22,avoidX:0,avoidZ:0,pauseT:0,
+      pauseSeed:6+((i*41)%14)};
+    const pt=routePoint(route,ped.dist);
+    c.body.x=pt.x;c.body.z=pt.z;c.body.y=groundY(pt.x,pt.z);
+    c.heading=pt.heading+(ped.dir<0?Math.PI:0);
+    c.root.visible=false;
+    scene.add(c.root);
+    pedestrians.push(ped);
+  }
+}
+function playerIndoors(){
+  if(!started)return false;
+  const x=player.body.x,z=player.body.z;
+  if(x<-60)return true; /* mieszkanie + Artia */
+  if(x>=-45&&x<=-19&&z>=39.5&&z<=52.5)return true; /* metro */
+  if(x>=-12.5&&x<=8.5&&z>=43.8&&z<=50.2)return true; /* wagon */
+  if(x>=87.5&&x<=104.5&&z>=-48.5&&z<=-35.5)return true; /* biurowiec */
+  if(x>=134)return true; /* Paryż */
+  return false;
+}
+function updatePedestrians(dt,t){
+  if(!pedestrians.length)return;
+  pedFrame++;
+  /* gęstość: noc i deszcz = mniej ludzi na ulicach */
+  pedDensityT-=dt;
+  if(pedDensityT<=0){
+    pedDensityT=2;
+    const mins=N()&&N().S?N().S.minutes:600,h=mins/60;
+    let d=(h>=7&&h<21)?1:(h>=5&&h<23)?0.6:0.35;
+    if(weatherKind==="rain")d*=0.6;
+    if(weatherKind==="snow")d*=0.75;
+    pedDensity=d;
+  }
+  const target=playerIndoors()?0:pedTargetCount();
+  const cx=started?player.body.x:camera.position.x;
+  const cz=started?player.body.z:camera.position.z;
+  for(let i=0;i<pedestrians.length;i++){
+    const ped=pedestrians[i],c=ped.c;
+    const active=i<target;
+    if(!active){
+      if(c.root.visible){c.root.visible=false;if(c.contactShadow)c.contactShadow.visible=false;}
+      continue;
+    }
+    /* omijanie gracza: sidestep + zwolnienie, gdy jest tuż przed pieszym */
+    let speedFactor=1,avoidTX=0,avoidTZ=0;
+    if(started){
+      const dx=c.body.x-player.body.x,dz=c.body.z-player.body.z;
+      const d=Math.hypot(dx,dz);
+      if(d<1.7&&d>0.001){
+        const push=(1.7-d)*0.75;
+        avoidTX=dx/d*push;avoidTZ=dz/d*push;
+        speedFactor=clamp((d-0.65)/0.9,0.12,1);
+      }
+    }
+    /* okazjonalne przystanki (telefon / witryna) — tylko z dala od gracza */
+    if(ped.pauseT>0){ped.pauseT-=dt;speedFactor=0;}
+    else if(Math.random()<dt/(ped.pauseSeed*14)){
+      const dp=started?Math.hypot(c.body.x-player.body.x,c.body.z-player.body.z):99;
+      if(dp>4)ped.pauseT=2.5+Math.random()*3.5;
+    }
+    ped.dist+=ped.dir*ped.speed*speedFactor*dt;
+    const pt=routePoint(ped.route,ped.dist);
+    const nx=Math.cos(pt.heading),nz=-Math.sin(pt.heading); /* normalna trasy */
+    const k=1-Math.pow(0.001,dt);
+    ped.avoidX=lerp(ped.avoidX,avoidTX,k);
+    ped.avoidZ=lerp(ped.avoidZ,avoidTZ,k);
+    c.body.x=pt.x+nx*ped.lane+ped.avoidX;
+    c.body.z=pt.z+nz*ped.lane+ped.avoidZ;
+    c.body.y=groundY(c.body.x,c.body.z);
+    const targetHeading=pt.heading+(ped.dir<0?Math.PI:0);
+    c.heading=turnToward(c.heading,targetHeading,dt*3.2);
+    c.speed=ped.speed*speedFactor;
+    /* pełna animacja tylko w pobliżu; dalecy piesi są ukryci (wydajność) */
+    const distCam=Math.hypot(c.body.x-cx,c.body.z-cz);
+    const vis=distCam<78;
+    c.root.visible=vis;
+    /* animacja: bliscy co klatkę, dalecy (>34 m) co drugą */
+    if(vis&&(distCam<34||pedFrame%2===0))animateChar(c,dt,t);
+    else if(c.contactShadow)c.contactShadow.visible=false;
+  }
+}
+function pedestrianInfo(){
+  return {total:pedestrians.length,target:pedTargetCount(),
+    visible:pedestrians.filter(p=>p.c.root.visible).length};
 }
 function updateCat(dt,t){
   const b=cat.body;
@@ -1542,7 +1792,7 @@ function updateCamera(dt){
   camera.lookAt(tx,ty,tz);
   skyDome.position.copy(camera.position);
   stars.position.copy(camera.position);
-  sun.target.position.set(b.x,0,b.z);
+  updateSunShadow();
   moon.target.position.set(b.x,0,b.z);
 }
 
@@ -1714,7 +1964,8 @@ function setTimeWeather(minutes,weather){
   const duskF=clamp(1-Math.abs(h-18.6)/1.6,0,1)+clamp(1-Math.abs(h-6.4)/1.4,0,1);
   const ang=(h-6)/12*Math.PI;
   const px=player?player.body.x:0,pz=player?player.body.z:0;
-  sun.position.set(px+Math.cos(ang)*90,Math.max(6,Math.sin(ang)*95),pz+38);
+  sunDirVec.set(Math.cos(ang)*90,Math.max(10,Math.sin(ang)*95),38).normalize();
+  updateSunShadow();
   sun.intensity=2.5*dayF*(weather==="rain"||weather==="cloud"?0.55:1);
   sun.color.setHSL(0.1,0.75,0.72-duskF*0.12);
   moon.position.set(px-50,70,pz-40);
@@ -1735,7 +1986,7 @@ function setTimeWeather(minutes,weather){
     bot.lerp(new THREE.Color(0xaab4be),0.55);}
   skyDome.material.uniforms.top.value.copy(top);
   skyDome.material.uniforms.bot.value.copy(bot);
-  skyDome.material.uniforms.sunDir.value.copy(sun.position).sub(new THREE.Vector3(px,0,pz)).normalize();
+  skyDome.material.uniforms.sunDir.value.copy(sunDirVec);
   skyDome.material.uniforms.cloudAmt.value=
     weather==="rain"?0.95:weather==="cloud"?0.85:weather==="snow"?0.7:0.5;
   if(renderer)renderer.toneMappingExposure=0.92+0.28*dayF+duskF*0.08;
@@ -1757,6 +2008,23 @@ function setTimeWeather(minutes,weather){
 }
 
 /* ---------- LOKACJE / STREFY ---------- */
+/* v8.2: odtworzenie zapisanej pozycji 3D (kontynuacja gry).
+   Walidacja + zgodność strefy z zapisaną lokacją; przy niezgodności
+   zostaje bezpieczny start z LOC_POS. Nie kasuje zapisu. */
+function restorePos(pos){
+  const v=validatePos3D(pos);
+  if(!v||!player)return false;
+  if(v.loc&&N()&&N().S&&v.loc!==N().S.loc)return false;
+  if(N()&&N().S&&detectLoc(v.x,v.z)!==N().S.loc)return false;
+  player.body.x=v.x;player.body.z=v.z;
+  player.body.y=groundY(v.x,v.z);
+  player.body.vx=player.body.vy=player.body.vz=0;
+  player.heading=v.heading;camYaw=v.heading;
+  player.action=null;mode="player";cleanState=null;autoTarget=null;
+  camera.position.set(v.x-Math.sin(camYaw)*camDist,3.4,v.z-Math.cos(camYaw)*camDist);
+  updateNPCAnchors();updateSunShadow();
+  return true;
+}
 function setLocation(loc){
   const p=LOC_POS[loc];if(!p)return;
   player.body.x=p[0];player.body.z=p[1];
@@ -1964,7 +2232,7 @@ async function initPost(){
       import("./lib/postprocessing/OutputPass.js")]);
     composer=new EffectComposer(renderer);
     composer.addPass(new RenderPass(scene,camera));
-    gtaoPass=new GTAOPass(scene,camera,innerWidth,innerHeight);
+    gtaoPass=new GTAOPass(scene,camera,Math.ceil(innerWidth/2),Math.ceil(innerHeight/2));
     gtaoPass.output=GTAOPass.OUTPUT.Default;
     gtaoPass.blendIntensity=0.85;
     gtaoPass.updateGtaoMaterial({radius:0.32,distanceExponent:1.2,
@@ -1975,8 +2243,10 @@ async function initPost(){
     composer.addPass(bloomPass);
     composer.addPass(new SMAAPass(innerWidth,innerHeight));
     composer.addPass(new OutputPass());
-    postReady=true;postLevel=qualityPreset().post;
+    postReady=true;postLevel=autoStep>=1?Math.min(qualityPreset().post,1):qualityPreset().post;
     gtaoPass.enabled=postLevel>=2;
+    if(bloomPass)bloomPass.enabled=postLevel>=1;
+    composer.setPixelRatio(effectivePixelRatio());
     console.info("[Nadia3D] postprocessing GTAO+bloom+SMAA ready");
   }catch(err){
     console.warn("[Nadia3D] postprocessing niedostępny — zwykły render",err);
@@ -1984,6 +2254,7 @@ async function initPost(){
   }
 }
 function renderFrame(){
+  if(renderer)renderer.info.reset();
   if(postReady&&composer&&postLevel>0){
     try{composer.render();return;}
     catch(err){console.warn("[Nadia3D] composer error — fallback render",err);
@@ -1999,7 +2270,11 @@ function loop(now){
   try{loopBody(now);}catch(err){if(!loop._err){loop._err=1;showErr3D(err);console.error("[Nadia3D] loop",err);}}
 }
 function loopBody(now){
-  const dt=clamp((now-lastT)/1000,0.001,0.05);lastT=now;
+  const dtRaw=(now-lastT)/1000;
+  const dt=clamp(dtRaw,0.001,0.05);lastT=now;
+  /* prawdziwy czas klatki do auto-jakości (dt symulacji jest clampowane) */
+  if(dtRaw>0&&dtRaw<2)fpsEMA=lerp(fpsEMA,1/dtRaw,0.05);
+  if(document.hidden)return; /* pauza renderu przy ukrytej karcie */
   const t=now/1000;
   if(!started&&N()&&N().started)start3D();
   if(started){
@@ -2007,6 +2282,8 @@ function loopBody(now){
     npcCheckT-=dt;
     if(npcCheckT<=0){npcCheckT=2.5;updateNPCAnchors();}
     for(const who of Object.keys(npcs))updateNPC(npcs[who],dt,t);
+    updatePedestrians(dt,t);
+    updateCulling(dt);
     updateCat(dt,t);
     updateZone(dt);
     /* drzwi otwierają się przy graczu */
@@ -2041,21 +2318,27 @@ function loopBody(now){
       $("promptText").textContent=it.label;
       prompt.classList.remove("hidden");
     }else prompt.classList.add("hidden");
-    /* jakość auto */
-    fpsEMA=lerp(fpsEMA,1/Math.max(dt,0.001),0.04);
+    /* v8.2: dynamiczna jakość Auto — skalowanie rozdzielczości wg czasu
+       klatki (szybko w dół, ostrożnie w górę = histereza), potem GTAO
+       i cienie jako kolejne stopnie; odzyskiwanie przy zapasie FPS */
     qualityT+=dt;
-    if(qualityT>4){
+    if(qualityT>1.2){
       qualityT=0;
-      if(qualityMode==="auto"&&fpsEMA<27&&quality>0.55){
-        quality-=0.22;
-        const base=Math.min(devicePixelRatio,qualityPreset().pixelRatio);
-        renderer.setPixelRatio(base*quality);
-        if(composer)composer.setPixelRatio(base*quality);
-        if(quality<0.8)sun.castShadow=false;
-        /* postprocessing: najpierw GTAO off, potem cały composer off */
-        if(postLevel===2&&gtaoPass){gtaoPass.enabled=false;postLevel=1;}
-        else if(postLevel===1){postLevel=0;}
+      if(qualityMode==="auto"){
+        if(fpsEMA<42){
+          autoGoodChecks=0;
+          if(dynScale>0.56)dynScale=Math.max(0.55,dynScale*0.82);
+          else if(autoStep<2)autoStep++;
+          applyQuality();
+        }else if(fpsEMA>57){
+          if(++autoGoodChecks>=3){
+            autoGoodChecks=0;
+            if(autoStep>0){autoStep--;applyQuality();}
+            else if(dynScale<1){dynScale=Math.min(1,dynScale*1.12);applyQuality();}
+          }
+        }else autoGoodChecks=0;
       }
+      updatePerfOverlay();
     }
   }else{
     /* tło ekranu startowego: powolny obrót nad miastem */
@@ -2065,6 +2348,8 @@ function loopBody(now){
     skyDome.position.copy(camera.position);stars.position.copy(camera.position);
     if(tram){tramT+=dt;tram.position.x=-52+((tramT*7.5)%118);}
     for(const who of Object.keys(npcs))if(npcs[who].root.visible)animateChar(npcs[who],dt,t);
+    updatePedestrians(dt,t);
+    updateCulling(dt);
     updateParticles(dt);updateWeather(dt);
   }
   renderFrame();
@@ -2086,6 +2371,7 @@ function start3D(){
   applyOutfit3D(player,OUTFIT3D[N().S.outfit]||OUTFIT3D["09"],N().S.outfit||"09");
   applyMakeup3D(player,N().S.look||"09");
   setLocation(N().S.loc||"home");
+  if(N().S.pos3d)restorePos(N().S.pos3d);
   setTimeWeather(N().S.minutes,N().S.weather);
   updateNPCAnchors();
 }
@@ -2112,6 +2398,22 @@ Object.assign(window.G3D,{
   },
   goTo(x,z,cb){mode="auto";autoTarget={x,z,cb};},
   playerPos(){return {x:player.body.x,z:player.body.z,heading:player.heading};},
+  restorePos,
+  pedestrians:pedestrianInfo,
+  /* v8.2: diagnostyka wydajności (?perf=1 pokazuje licznik FPS) */
+  perf(){
+    const info=renderer?renderer.info:null;
+    return {fps:Math.round(fpsEMA),frameMs:+(1000/Math.max(fpsEMA,0.01)).toFixed(2),
+      drawCalls:info?info.render.calls:null,triangles:info?info.render.triangles:null,
+      geometries:info?info.memory.geometries:null,textures:info?info.memory.textures:null,
+      programs:info&&info.programs?info.programs.length:null,
+      pixelRatio:renderer?renderer.getPixelRatio():null,
+      quality:getQuality(),pedestrians:pedestrianInfo(),
+      sceneStats:(()=>{let meshes=0,visible=0,pointLights=0;
+        if(scene)scene.traverse(o=>{if(o.isMesh){meshes++;if(o.visible)visible++;}
+          if(o.isPointLight)pointLights++;});
+        return {meshes,visibleMeshes:visible,pointLights,cullables:cullables.length};})()};
+  },
   snapshot(){
     renderFrame();
     return renderer.domElement.toDataURL("image/jpeg",0.85);

@@ -24,16 +24,74 @@ test przed publikacją.
       niezależny od zapisu gry, auto-detekcja urządzenia.
 - [x] Naprawa soft-locka pokazu (przycisk po dniu 7, przerwanie ≠ ukończenie).
 
-## Etap 2 — architektura i wydajność
+## Etap 2 — wydajność, żyjące miasto, fundamenty (ukończony 2026-12-30, v8.2)
 
-- Podział ładowania zasobów (priorytet: mieszkanie/Artia → miasto → reszta),
-  wskaźnik ładowania z postępem, leniwe doczytywanie modeli GLB wg odległości.
-- LOD dla budynków/drzew, instancing powtarzalnych elementów (latarnie, ławki,
-  znaki), frustum culling zweryfikowany pomiarami FPS.
-- Walidacja i naprawa zapisu gry (schemat, migracje, obsługa quota),
-  zapis pozycji 3D, osobne ustawienia; rozważenie IndexedDB dla galerii.
-- Porządki w kodzie: usunięcie martwych duplikatów (`openMap`, stary
-  `openPhone`), koniec inline `onclick`, cooldown wypłaty.
+Priorytet zmieniony przez Piotra po zgłoszeniu zacięć v8.1: płynność
+najpierw, potem nowe funkcje.
+
+- [x] Profilowanie v8.1 (renderer.info, czas klatki, presety, desktop/mobile)
+      i naprawa przyczyn: dynamiczna rozdzielczość w Auto z histerezą,
+      limity pixelRatio (1 / 1,25 / 1,5 / 2), GTAO tylko Wysoka/Ultra
+      w połowie rozdzielczości, widoczność wg odległości (culling stref),
+      cienie tylko pobliskich obiektów, limit świateł punktowych latarni,
+      cache materiałów/geometrii, anizotropia wg jakości, pauza przy
+      ukrytej karcie, diagnostyka `?perf=1`.
+- [x] Leniwe ładowanie modeli GLB: kolejka wg odległości od startu
+      (mieszkanie/Artia najpierw), maks. 3 naraz, indeks fallbacków
+      zamiast przeszukiwania sceny przy każdym modelu.
+- [x] Piesi przechodnie (lekka wersja): pętle chodnikowe centrum/bulwary/
+      park/Stare Miasto/Łazienki, omijanie gracza, gęstość wg jakości,
+      pory dnia i pogody, animacja dalekich co drugą klatkę.
+- [x] Cienie słońca podążające za graczem ze snapem do texeli.
+- [x] Zapis pozycji 3D + walidacja zapisu, kopia uszkodzonego zapisu,
+      obsługa quota; cooldown wypłaty (raz dziennie); usunięty martwy
+      duplikat `openMap`.
+- [ ] Wskaźnik ładowania z postępem, LOD budynków/drzew, instancing
+      latarni/ławek/znaków, IndexedDB dla galerii, koniec inline `onclick`
+      (przeniesione do kolejnych etapów).
+
+## Master instruction (2026-12-30) — kolejność priorytetów
+
+Po naprawie wydajności (v8.2) obowiązuje kolejność:
+
+1. **v8.3 — dialogi, osobowość Nadii i żyjący telefon** (priorytet równy
+   grafice):
+   - Styl rozmów Nadii z Piotrkiem (dialogi/DM-y w `chat-engine.js`,
+     `game.js`, `phone.js`) jako wzorzec jej głosu wobec wszystkich:
+     słownictwo, humor, emocjonalność, spontaniczność, rytm i długość
+     wypowiedzi, charakterystyczne zwroty, sympatia/irytacja/zaskoczenie.
+     Bez kopiowania tych samych zdań.
+   - Wielokrotna rozbudowa bazy rozmów każdej ważnej postaci: codzienne,
+     praca/plany, plotki, żarty/docinki, relacje, kłótnie/przeprosiny,
+     spontaniczne, kontekst pogody/pory/miejsca/wydarzeń, pamięć
+     wcześniejszych interakcji i decyzji, warianty anty-powtórkowe,
+     NPC sami zaczynają rozmowy. Każda postać własnym stylem.
+   - Telefon: ogromna, różnorodna baza powiadomień zależnych od sytuacji,
+     relacji i fabuły. Aparat z prawdziwym podglądem/kadrem sceny 3D,
+     zapis do galerii, przeglądanie/usuwanie, publikacja. Instagram:
+     posty z opisem, profile, posty znajomych, lajki/komentarze,
+     obserwowanie, DM, relacje. Snapchat odmienny od IG: snapy do
+     znajomych, relacje, odbieranie, rozmowy, streaki/reakcje.
+     Integracja ze światem: spotkanie → wiadomość, zdjęcie → komentarze,
+     kłótnia → późniejsze wiadomości, posty znajomych.
+   - Audyt telefonu (v8.2): aparat robi prawdziwe zdjęcie sceny 3D
+     (`G3D.snapshot` → dataURL, galeria maks. 14, podgląd/usuwanie/
+     publikacja działają), IG publikuje post/story z opisem, lajki,
+     komentarze i obserwujący przychodzą falami, DM-y przez ChatEngine,
+     Snapchat wysyła story i dostaje odpowiedzi ze streakami.
+     Atrapy/braki do naprawy w v8.3: brak żywego podglądu aparatu
+     (placeholder do pierwszego zdjęcia), snap tylko na story (nie do
+     znajomego), przychodzące snapy to portrety zamiast zdjęć scen,
+     mała pula powiadomień (~20 tekstów, słaby kontekst), feed/profil IG
+     częściowo statyczne, brak obserwowania i relacji IG.
+2. **Postacie 3D z riggingiem** — prawdziwe modele i animacje szkieletowe
+   z mimiką (Nadia, Piotrek, Julia, Basia, Oliwia, Maja, kot Puszek),
+   zachowując tożsamość i wygląd.
+3. **Miasto/ruch** — ruch uliczny, sygnalizacja, NPC z harmonogramami,
+   fasady/witryny, mokry asfalt (etapy 3 i 5 niżej).
+4. **FREEPLAY** rozwijany etapami (pojazdy, wnętrza, aktywności),
+   zapis z wersjonowaniem/migracjami i eksportem/importem bez utraty
+   zapisów gracza.
 
 ## Etap 3 — grafika i środowisko
 

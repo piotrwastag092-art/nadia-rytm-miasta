@@ -125,19 +125,59 @@ function defaultState(){return{
   rel:{piotrek:55,julia:40,basia:45,oliwia:42,maja:35},
   xp:0,level:1,rank:0,followers:737,paris:0,look:"09",looksTried:["09"],
   owned:[],ach:[],catFed:0,classes:0,showDone:false,freeMode:false,mode:"story",
-  fridge:2,rentDue:7,muted:false,metToday:{},talkedToday:{},outfit:"09",ownedOutfits:["09","pink","white","home"],cleanliness:45,posX:62,
+  fridge:2,rentDue:7,muted:false,metToday:{},talkedToday:{},outfit:"09",ownedOutfits:["09","pink","white","home"],cleanliness:45,posX:62,pos3d:null,lastPayDay:0,
   stats:{earned:0,spent:0,notes:0,days:1},
   phone:{battery:87,posts:[],gallery:[],snaps:[],notifs:[],streaks:{piotrek:12,julia:8,basia:21,oliwia:5,maja:3},zappsy:1658,wallpaper:"assets/nadia.webp",searches:[],liked:{},dmExtra:{}},
 };}
 let S=defaultState();
-function save(){try{localStorage.setItem(SAVE_KEY,JSON.stringify(S));}catch(e){}}
+/* v8.2: twardszy zapis — pozycja 3D, kopia zapasowa uszkodzonego zapisu,
+   obsługa braku miejsca (quota) bez kasowania postępu gracza. */
+let saveWarned=false;
+function capturePos3D(){
+  try{
+    if(window.G3D&&window.G3D.ready&&window.G3D.playerPos&&$("start").classList.contains("hidden")){
+      const p=window.G3D.playerPos();
+      if(p&&isFinite(p.x)&&isFinite(p.z))
+        S.pos3d={x:Math.round(p.x*100)/100,z:Math.round(p.z*100)/100,
+          heading:Math.round((p.heading||0)*1000)/1000,loc:S.loc};
+    }
+  }catch(e){}
+}
+function save(){
+  capturePos3D();
+  try{localStorage.setItem(SAVE_KEY,JSON.stringify(S));return true;}
+  catch(e){
+    /* quota (np. galeria zdjęć dataURL): zapisz bez zdjęć galerii,
+       postęp i pozycja zostają; oryginał w pamięci bez zmian */
+    try{
+      const slim=Object.assign({},S,{phone:Object.assign({},S.phone,{gallery:[],snaps:[]})});
+      localStorage.setItem(SAVE_KEY,JSON.stringify(slim));
+      if(!saveWarned){saveWarned=true;
+        setTimeout(()=>toast("brak miejsca na zapis zdjęć — postęp zapisany bez galerii"),600);}
+      return true;
+    }catch(e2){return false;}
+  }
+}
+function parseSave(raw){
+  const o=JSON.parse(raw);
+  if(!o||typeof o!=="object"||Array.isArray(o))throw new Error("zapis nie jest obiektem");
+  return o;
+}
 function load(){
-  try{const raw=localStorage.getItem(SAVE_KEY);if(raw){S=normalizeState(Object.assign(defaultState(),JSON.parse(raw)));return true;}}catch(e){}
-  try{const v5=localStorage.getItem(OLD_KEY);if(v5){S=normalizeState(Object.assign(defaultState(),JSON.parse(v5)));
+  try{const raw=localStorage.getItem(SAVE_KEY);if(raw){
+    try{S=normalizeState(Object.assign(defaultState(),parseSave(raw)));return true;}
+    catch(e){
+      /* uszkodzony zapis: zachowaj kopię, nie kasuj po cichu */
+      try{if(!localStorage.getItem(SAVE_KEY+"-backup-corrupt"))
+        localStorage.setItem(SAVE_KEY+"-backup-corrupt",raw);}catch(e2){}
+      toastLater="stary zapis był uszkodzony — zachowałam jego kopię i zaczynam od bezpiecznego stanu.";
+    }
+  }}catch(e){}
+  try{const v5=localStorage.getItem(OLD_KEY);if(v5){S=normalizeState(Object.assign(defaultState(),parseSave(v5)));
     toastLater="zapis wczytany. teraz jestem w 3d, patrz na to.";return true;}}catch(e){}
-  try{const v4=localStorage.getItem(OLDER_KEY);if(v4){S=normalizeState(Object.assign(defaultState(),JSON.parse(v4)));
+  try{const v4=localStorage.getItem(OLDER_KEY);if(v4){S=normalizeState(Object.assign(defaultState(),parseSave(v4)));
     toastLater="zapis wczytany. teraz jestem w 3d, patrz na to.";return true;}}catch(e){}
-  try{const old=localStorage.getItem(OLDEST_KEY);if(old){const o=JSON.parse(old);
+  try{const old=localStorage.getItem(OLDEST_KEY);if(old){const o=parseSave(old);
     S.day=o.day||1;S.money=(o.money!=null?o.money:350);
     if(o.needs)S.needs=Object.assign(S.needs,o.needs);
     else if(o.energy!=null)S.needs.energia=o.energy;
@@ -147,15 +187,38 @@ function load(){
     return true;}}catch(e){}
   return false;
 }
+function numOr(v,fallback){return (typeof v==="number"&&isFinite(v))?v:fallback;}
 function normalizeState(state){if(state)S=state;
   const d=defaultState();
-  for(const k of["needs","skills","rel","stats","phone"])if(!S[k]||typeof S[k]!=="object")S[k]=d[k];
-  for(const k of Object.keys(d.needs))if(typeof S.needs[k]!=="number"||isNaN(S.needs[k]))S.needs[k]=d.needs[k];
+  for(const k of["needs","skills","rel","stats","phone"])if(!S[k]||typeof S[k]!=="object"||Array.isArray(S[k]))S[k]=d[k];
+  for(const k of Object.keys(d.needs)){
+    S.needs[k]=clamp(numOr(S.needs[k],d.needs[k]),0,100);}
+  for(const k of Object.keys(d.rel))S.rel[k]=clamp(numOr(S.rel[k],d.rel[k]),0,100);
+  for(const k of Object.keys(d.skills))S.skills[k]=clamp(numOr(S.skills[k],d.skills[k]),0,999);
   for(const k of["owned","ach","ownedOutfits","looksTried"])if(!Array.isArray(S[k]))S[k]=d[k];
+  for(const k of["posts","gallery","snaps","notifs","searches"])
+    if(!Array.isArray(S.phone[k]))S.phone[k]=[];
+  for(const k of["liked","dmExtra","streaks"])
+    if(!S.phone[k]||typeof S.phone[k]!=="object"||Array.isArray(S.phone[k]))S.phone[k]=d.phone[k]||{};
+  S.phone.battery=clamp(numOr(S.phone.battery,d.phone.battery),0,100);
   if(!LOCS[S.loc])S.loc="home";
   if(!MODES[S.mode])S.mode=(S.freeMode&&S.showDone)?"freeplay":"story";
-  if(typeof S.minutes!=="number"||isNaN(S.minutes))S.minutes=d.minutes;
-  if(typeof S.day!=="number"||S.day<1)S.day=1;
+  S.minutes=clamp(Math.floor(numOr(S.minutes,d.minutes)),0,24*60-1);
+  S.day=Math.max(1,Math.floor(numOr(S.day,1)));
+  S.money=Math.round(numOr(S.money,d.money));
+  S.paris=Math.max(0,Math.round(numOr(S.paris,0)));
+  S.followers=Math.max(0,Math.round(numOr(S.followers,d.followers)));
+  S.cleanliness=clamp(numOr(S.cleanliness,d.cleanliness),0,100);
+  S.lastPayDay=Math.max(0,Math.floor(numOr(S.lastPayDay,0)));
+  S.classes=Math.max(0,Math.floor(numOr(S.classes,0)));
+  S.rank=clamp(Math.floor(numOr(S.rank,0)),0,RANKS.length-1);
+  if(!["sun","cloud","rain","snow"].includes(S.weather))S.weather="sun";
+  /* pozycja 3D: tylko skończone liczby w granicach świata, inaczej null */
+  const p=S.pos3d;
+  if(!p||typeof p!=="object"||Array.isArray(p)||typeof p.x!=="number"||typeof p.z!=="number"||
+     !isFinite(p.x)||!isFinite(p.z)||
+     p.x<-140||p.x>170||p.z<-65||p.z>65||(p.loc&&!LOCS[p.loc]))S.pos3d=null;
+  else S.pos3d={x:p.x,z:p.z,heading:isFinite(p.heading)?p.heading:0,loc:p.loc||S.loc};
   return S;
 }
 let toastLater=null,toastTimer=null;
@@ -441,8 +504,15 @@ function postSocial(){
   toast("post wrzucony. +"+gain+" obserwujących 📱");sfx.good();save();
 }
 function collectPay(){
-  const pay=120+S.rank*60+S.classes*5;
-  addMoney(pay);sfx.coin();
+  /* v8.2: wypłata raz dziennie (koniec farmienia), bonus za zajęcia z limitem */
+  if(S.lastPayDay===S.day){
+    say([["julia","nadia, wypłata już dziś była. jutro kolejna, obiecuję"],
+      ["nadia","dobra, dobra. sprawdzam tylko, czy system działa. działa."]]);
+    return;
+  }
+  S.lastPayDay=S.day;
+  const pay=120+S.rank*60+Math.min(S.classes,20)*5;
+  addMoney(pay);sfx.coin();save();
   say([["julia","wypłata poszła, nadia. "+pay+" zł. nie wydaj wszystkiego na kosmetyki"],
     ["nadia","julia. ja? kosmetyki? ...dobra, może trochę."]]);
 }
@@ -511,33 +581,7 @@ function openModal(title,html){$("modalTitle").textContent=title;$("modalBody").
 function closeModal(){$("modalWrap").classList.add("hidden");}
 $("modalClose").onclick=closeModal;
 $("modalWrap").addEventListener("click",e=>{if(e.target.id==="modalWrap")closeModal();});
-/* MAPA */
-function openMap(){
-  const districts={};
-  Object.keys(LOCS).forEach(k=>{(districts[LOCS[k].district]=districts[LOCS[k].district]||[]).push(k);});
-  let html=`<p class="small">gdzie jedziemy? pieszo za darmo, metro 5 zł, taxi szybko i drogo.${S.owned.includes("bike")?" masz rower 🚲":""}</p>`;
-  html+=`<div style="position:relative;height:220px;background:linear-gradient(160deg,#1d3a5f,#123524);border-radius:18px;margin:12px 0;overflow:hidden">
-    <div style="position:absolute;right:4%;top:0;bottom:0;width:9%;background:linear-gradient(180deg,#2e7fc2,#1b4f7a);border-radius:40%"></div>`;
-  Object.keys(LOCS).forEach(k=>{const L=LOCS[k];const npc=npcAt(k);
-    html+=`<button title="${L.name}${npc?" — jest tu "+CHARS[npc].name:""}" onclick="travel('${k}','metro')"
-      style="position:absolute;left:${L.x}%;top:${L.y}%;transform:translate(-50%,-50%);background:${k===S.loc?"var(--pink)":"rgba(255,255,255,.9)"};border-radius:50%;width:30px;height:30px;font-size:15px;box-shadow:0 3px 10px rgba(0,0,0,.5)">${L.em}</button>`;});
-  html+="</div>";
-  Object.keys(districts).forEach(d=>{
-    html+=`<h3 style="margin:14px 0 8px;color:var(--gold)">${d}</h3><div class="grid">`;
-    districts[d].forEach(k=>{const L=LOCS[k];const npc=npcAt(k);
-      const walk=travelCost(S.loc,k,"walk"),met=travelCost(S.loc,k,"metro"),tax=travelCost(S.loc,k,"taxi");
-      html+=`<div class="card loc-card"><img loading="lazy" src="${L.bg}" alt="">
-        <h3>${L.em} ${L.name}${k===S.loc?" (tu jesteś)":""}</h3>
-        <p>${L.desc}${npc?"<br>💬 jest tu: <b>"+CHARS[npc].name+"</b>":""}</p>
-        <div style="padding:0 12px 12px;display:flex;gap:6px;flex-wrap:wrap">
-          <button onclick="travel('${k}','walk')">🚶 ${walk.min} min</button>
-          <button onclick="travel('${k}','metro')">🚇 ${met.cost} zł</button>
-          <button onclick="travel('${k}','taxi')">🚕 ${tax.cost} zł</button>
-        </div></div>`;});
-    html+="</div>";
-  });
-  openModal("🗺️ warszawa — mapa",html);
-}
+/* MAPA: jedna definicja openMap jest niżej (v5, z pinami i filtrami) */
 /* SKLEP */
 function openShop(){
   let html=`<p class="small">masz ${S.money} zł. nadia, tylko rozsądnie. ...żartuję, bierz co chcesz.</p><div class="grid" style="margin-top:12px">`;
@@ -749,7 +793,7 @@ function openHelp(){
   openModal("❓ jak grać",`
     <p>ej, to proste:</p>
     <div class="row"><span>🚶 ruch 3d</span><span class="small">WASD / strzałki + przeciągnij myszą kamerę. Shift = bieg, Spacja = skok, E = akcja przy obiekcie. na telefonie joystick</span></div>
-    <div class="row"><span>🌆 świat</span><span class="small">chodź po mieszkaniu, artii i mieście pieszo — drzwi i mapa przenoszą dalej. tramwaj jeździ, wisła płynie, dzień zmienia się w noc</span></div>
+    <div class="row"><span>🌆 świat</span><span class="small">chodź po mieszkaniu, artii i mieście pieszo — drzwi i mapa przenoszą dalej. tramwaj jeździ, wisła płynie, dzień zmienia się w noc, a po chodnikach chodzą mieszkańcy (więcej w dzień, mniej nocą i w deszcz). gra zapisuje też miejsce, w którym stoisz</span></div>
     <div class="row"><span>🧹 sprzątanie</span><span class="small">bałagan widać w mieszkaniu i narasta. sprzątaj, a zniknie na twoich oczach</span></div>
     <div class="row"><span>👗 garderoba</span><span class="small">13 stylizacji jak z mojego instagrama i więcej</span></div>
     <div class="row"><span>🗺️ mapa</span><span class="small">warszawa z lotu ptaka — piny, trasa, filtry, zoom</span></div>
@@ -769,6 +813,7 @@ function startGame(cont){
   $("start").classList.add("hidden");
   ["hud","needs"].forEach(id=>$(id).classList.remove("hidden"));
   setScene(S.loc||"home","nadia",npcAt(S.loc||"home"));
+  if(cont&&S.pos3d&&window.G3D&&window.G3D.restorePos)window.G3D.restorePos(S.pos3d);
   renderHUD();
   if(toastLater){toast(toastLater);toastLater=null;}
   if(!cont)say([["nadia","ej. to ja. dzień 1."],
@@ -800,6 +845,7 @@ $("btnSound").onclick=()=>{S.muted=!S.muted;$("btnSound").textContent=S.muted?"�
     qSel.onchange=()=>{selectedQuality=qSel.value;saveSettings({quality:selectedQuality});
       if(window.G3D&&window.G3D.setQuality)window.G3D.setQuality(selectedQuality);
       toast("jakość grafiki: "+qSel.options[qSel.selectedIndex].text);};}
+  addEventListener("beforeunload",()=>{if($("start").classList.contains("hidden"))save();});
   /* lazy preload głównych teł */
   ["loc-home","loc-artia","loc-street","loc-cafe"].forEach(n=>{const i=new Image();i.src="assets/"+n+".webp";});
 })();
