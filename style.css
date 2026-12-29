@@ -520,3 +520,14 @@ button.big.ghost{background:rgba(255,255,255,.13);box-shadow:none}
   .lockClock{font-size:58px;margin-top:22px}
   .appGlyph,.appGlyph svg{width:50px;height:50px}
 }
+
+/* v8.3: żywy podgląd aparatu, relacje IG, wybór odbiorcy snapa */
+.camLive{position:absolute;left:10px;top:10px;background:rgba(0,0,0,.55);color:#ff5a76;
+  font-size:11px;font-weight:700;padding:3px 9px;border-radius:99px;letter-spacing:.4px}
+.storyView{position:relative;border-radius:22px;overflow:hidden;background:#111}
+.storyView img{width:100%;height:430px;object-fit:cover;object-position:top center;display:block}
+.storyText{position:absolute;left:0;right:0;bottom:64px;padding:14px;color:#fff;
+  background:linear-gradient(transparent,rgba(0,0,0,.65));display:flex;flex-direction:column;gap:3px}
+.storyText b{font-size:15px}.storyText span{font-size:14px}
+.storyView .phBtnRow{position:absolute;left:10px;right:10px;bottom:10px}
+.snapToRow{flex-wrap:wrap}

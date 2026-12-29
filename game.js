@@ -376,6 +376,23 @@ function travel(to,mode){
   else if(npc&&!S.metToday[npc+to]){S.metToday[npc+to]=1;meetNPC(npc);}
   save();
 }
+
+/* v8.3: kontekst rozmowy dla silnika dialogów (pogoda/pora/miejsce/relacja) */
+function chatCtx(who){
+  return {day:S.day,minutes:S.minutes,loc:S.loc,mode:S.mode,
+    weather:S.weather==="cloud"?"cloudy":S.weather,
+    mood:S.needs?S.needs.nastroj:null,
+    rel:who&&S.rel?S.rel[who]:null};
+}
+/* v8.3: dodatkowe warianty powitań — rotacja wg dnia i relacji,
+   styl Nadii jak w rozmowach z Piotrkiem, bez powtarzania tych samych zdań */
+const MEET_EXTRA={
+  piotrek:[["piotrek","o, jesteś. kawa czy spacer, wybieraj"],["nadia","kawa. i nie znikaj mi potem bez wieści"]],
+  julia:[["julia","Nadia, dobrze że jesteś. Grafik czeka"],["nadia","julia, ty i ten grafik. kocham cię za to"]],
+  basia:[["basia","nadiaaa, w końcu! opowiadaj wszystko"],["nadia","basia, oddychaj, wszystko ci opowiem przy kawie"]],
+  oliwia:[["oliwia","ej, właśnie ćwiczyłam twój krok"],["nadia","pokażesz mi, bo ja już nie wiem czy dobrze robię"]],
+  maja:[["maja","nadia, mam pomysł na twój pokaz"],["nadia","maja, jak ty tak mówisz, to ja się stresuję i cieszę naraz"]],
+};
 function meetNPC(who){
   const lines={
     piotrek:[["piotrek","ej. jesteś. już myślałem że znowu zniknęłaś bez wieści"],
@@ -391,7 +408,13 @@ function meetNPC(who){
     maja:[["maja","nadia. słyszałam że twoja grupa robi furorę. muszę to zobaczyć"],
       ["nadia","maja, jak ty tak mówisz to ja się stresuję podwójnie"]],
   };
-  say(lines[who]||[["nadia","o, ktoś tu jest. miło."]],()=>{addRel(who,2);need("spoleczne",10);});
+  const base=lines[who]||[["nadia","o, ktoś tu jest. miło."]];
+  const extra=MEET_EXTRA[who];
+  const useExtra=extra&&((S.day+Math.round((S.rel[who]||0)/10))%2===0);
+  say(useExtra?base.concat([extra]):base,
+    ()=>{addRel(who,2);need("spoleczne",10);
+      /* v8.3: spotkanie w świecie → wiadomość na telefonie po czasie */
+      if(window.PHONE&&window.PHONE.event)window.PHONE.event("meet",who);});
 }
 /* AKCJE */
 function actBtn(label,fn,dis){return{label,fn,dis:!!dis};}
@@ -523,8 +546,8 @@ function talkNPC(who){
     if(window.ChatEngine){
       S.phone=S.phone||{};S.phone.dmMemory=S.phone.dmMemory||{};
       const mem=S.phone.dmMemory[who]=S.phone.dmMemory[who]||{};
-      const opener=ChatEngine.initiative(who);
-      const res=ChatEngine.reply(who,"ej, co tam",mem,{loc:S.loc});
+      const opener=ChatEngine.initiative(who,chatCtx(who));
+      const res=ChatEngine.reply(who,"ej, co tam",mem,chatCtx(who));
       say([[who,opener]].concat(res.messages.slice(0,2).map(m=>[who,m])),
         ()=>{addRel(who,2);need("nastroj",4);});
     }else toast(CHARS[who].name+": już gadałyśmy dziś, ale miło że wpadłaś");
@@ -1159,7 +1182,7 @@ document.addEventListener("DOMContentLoaded",()=>{
 /* ===== v6: most systemów dla game3d.js ===== */
 window.NADIA={
   get S(){return S;}, LOCS, CHARS, OUTFITS, LOOKS,
-  travel, talkNPC, doHotspot, npcAt, renderActions, renderHUD, renderMess,
+  travel, talkNPC, doHotspot, npcAt, renderActions, renderHUD, renderMess, chatCtx,
   openMap, openWardrobe, openMakeup, openPhone, openShop, performClean, saveParis,
   bubble, toast, say, save, advance, need, sfx, pick, clamp,
   MODES, modeCfg, setMode, showAvailable, loadSettings, saveSettings,

@@ -54,8 +54,15 @@ najpierw, potem nowe funkcje.
 
 Po naprawie wydajności (v8.2) obowiązuje kolejność:
 
-1. **v8.3 — dialogi, osobowość Nadii i żyjący telefon** (priorytet równy
-   grafice):
+1. **v8.3 — dialogi, osobowość Nadii i żyjący telefon** ✅ UKOŃCZONE
+   (priorytet równy grafice): baza ~486 fraz, głosy per postać (13
+   kategorii, bez kopiowanych zdań), intencje kłótni/przeprosin/plotek,
+   kontekst pogody/pory/miejsca/pokazu/relacji, pamięć wydarzeń, żywy
+   podgląd aparatu, snap do znajomego, snapy ze sceny, profile IG +
+   obserwowanie + relacje z reakcją, posty znajomych w feedzie,
+   powiadomienia kontekstowe, integracja świat→telefon (PHONE.event).
+   Smoke 130/130, headless OK. Dalsza rozbudowa bazy rozmów możliwa
+   w kolejnych etapach (więcej kategorii i wariantów).
    - Styl rozmów Nadii z Piotrkiem (dialogi/DM-y w `chat-engine.js`,
      `game.js`, `phone.js`) jako wzorzec jej głosu wobec wszystkich:
      słownictwo, humor, emocjonalność, spontaniczność, rytm i długość
