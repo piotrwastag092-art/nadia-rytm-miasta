@@ -972,6 +972,10 @@ function screenSettings(){
       <div class="row"><span>dźwięk gry</span>
         <button class="phBtn small" data-act="toggleSound">${S().muted?"włącz 🔊":"wycisz 🔇"}</button></div>
       <div class="row"><span>obserwujący @szwxnder</span><b>${S().followers}</b></div>
+      <div class="row"><span>tryb gry</span>
+        <button class="phBtn small" data-act="cycleMode">${(N().MODES[S().mode]||{}).label||"fabuła"} ⇄</button></div>
+      <div class="row"><span>jakość grafiki</span>
+        <button class="phBtn small" data-act="cycleQuality">${({auto:"auto",low:"niska",medium:"średnia",high:"wysoka",ultra:"ultra"})[(N().loadSettings()||{}).quality||"auto"]} ⇄</button></div>
       <h3 class="phH">tapeta</h3>
       <div class="wallRow">${walls.map(w=>
         `<img src="${w}" alt="" data-act="setWallpaper" data-arg="${w}"
@@ -1180,6 +1184,20 @@ document.addEventListener("click",e=>{
     case "ttPublish":go("camera");break;
     case "toggleSound":
       S().muted=!S().muted;N().save();renderScreen();break;
+    case "cycleMode":{
+      const order=["story","freeplay","explore"];
+      const next=order[(order.indexOf(S().mode)+1)%order.length];
+      N().setMode(next);ding(1174);
+      N().toast("tryb gry: "+N().MODES[next].label);
+      renderScreen();break;}
+    case "cycleQuality":{
+      const order=["auto","low","medium","high","ultra"];
+      const cur=(N().loadSettings()||{}).quality||"auto";
+      const next=order[(order.indexOf(cur)+1)%order.length];
+      N().saveSettings({quality:next});
+      if(window.G3D&&window.G3D.setQuality)window.G3D.setQuality(next);
+      ding(1174);N().toast("jakość grafiki: "+next);
+      renderScreen();break;}
     case "setWallpaper":p.wallpaper=arg;N().save();renderScreen();
       N().toast("tapeta ustawiona ✨");break;
   }

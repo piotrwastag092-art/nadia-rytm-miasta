@@ -105,6 +105,19 @@ button{font-family:inherit;cursor:pointer;border:none;color:var(--text)}
 button.big{display:block;width:100%;margin:9px 0;padding:15px;border-radius:999px;font-size:18px;font-weight:800;
   background:linear-gradient(135deg,var(--violet),var(--pink));box-shadow:0 10px 30px rgba(255,79,163,.4)}
 button.big.ghost{background:rgba(255,255,255,.13);box-shadow:none}
+.modeRow{display:flex;gap:8px;margin:4px 0 8px}
+.modeBtn{flex:1;padding:11px 6px;border-radius:999px;font-size:15px;font-weight:800;
+  background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.22);transition:background .15s,transform .15s}
+.modeBtn:hover{background:rgba(255,255,255,.2)}
+.modeBtn.on{background:linear-gradient(135deg,var(--violet),var(--pink));border-color:transparent;
+  box-shadow:0 6px 20px rgba(255,79,163,.35)}
+.modeDesc{font-size:13px;line-height:1.45;color:var(--muted);min-height:36px;margin:0 4px 10px}
+.qualityRow{display:flex;justify-content:space-between;align-items:center;gap:10px;
+  font-size:14px;font-weight:700;color:#f3e9ff;margin:0 2px 12px;text-align:left}
+.qualityRow select{font:inherit;font-size:14px;font-weight:700;color:#fff;max-width:62%;
+  background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.25);
+  border-radius:999px;padding:8px 12px;outline:none}
+.qualityRow select option{color:#1c1030}
 .tiny{font-size:12px;color:var(--muted);margin-top:10px}
 @media(max-width:640px){
   #charImg{right:0;height:74%;max-width:78vw}

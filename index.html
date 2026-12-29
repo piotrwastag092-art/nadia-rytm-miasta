@@ -5,7 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <title>Nadia: Rytm Miasta 3D — symulator życia</title>
 <meta name="description" content="Trójwymiarowy symulator życia Nadii — instruktorki hip-hopu z Artii w Warszawie. Prawdziwe 3D, fizyka ruchu, miasto, praca, makijaż i garderoba.">
-<link rel="stylesheet" href="style.css">
+<link rel="icon" type="image/webp" href="assets/nadia-face.webp">
+<link rel="stylesheet" href="style.css?v=81">
 <script type="importmap">
 {"imports":{"three":"./lib/three.module.js"}}
 </script>
@@ -123,15 +124,30 @@
       <h1>nadia</h1>
       <p class="sub">rytm miasta 3d — symulator życia</p>
       <p class="desc">ej. to ja, nadia. uczę dzieciaki hip-hopu w artii, mieszkam w warszawie i za 7 dni mam wielki pokaz. teraz w prawdziwym 3d — chodź, biegaj, skacz i ogarnij ze mną życie.</p>
+      <div class="modeRow" role="group" aria-label="tryb gry">
+        <button class="modeBtn on" data-mode="story">📖 fabuła</button>
+        <button class="modeBtn" data-mode="freeplay">✨ FREEPLAY</button>
+        <button class="modeBtn" data-mode="explore">🌆 eksploracja</button>
+      </div>
+      <p id="modeDesc" class="modeDesc">fabuła: 7 dni do wielkiego pokazu, potrzeby i czynsz jak dotąd.</p>
+      <label class="qualityRow">jakość grafiki
+        <select id="qualitySel">
+          <option value="auto">auto (dopasuj do urządzenia)</option>
+          <option value="low">niska</option>
+          <option value="medium">średnia</option>
+          <option value="high">wysoka</option>
+          <option value="ultra">ultra</option>
+        </select>
+      </label>
       <button id="btnNew" class="big">▶ nowa gra</button>
       <button id="btnContinue" class="big ghost hidden">↻ kontynuuj zapis</button>
       <p class="tiny">WASD + mysz · Shift bieg · Spacja skok · E akcja · na telefonie joystick</p>
     </div>
   </div>
 </div>
-<script src="chat-engine.js?v=80"></script>
-<script src="game.js?v=80"></script>
-<script src="phone.js?v=80"></script>
-<script type="module" src="game3d.js?v=80"></script>
+<script src="chat-engine.js?v=81"></script>
+<script src="game.js?v=81"></script>
+<script src="phone.js?v=81"></script>
+<script type="module" src="game3d.js?v=81"></script>
 </body>
 </html>

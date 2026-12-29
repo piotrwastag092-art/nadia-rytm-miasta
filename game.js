@@ -7,6 +7,29 @@ const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const rnd=(a,b)=>a+Math.random()*(b-a);
 const pick=a=>a[Math.floor(Math.random()*a.length)];
 const SAVE_KEY="nadia-rytm-miasta-v6", OLD_KEY="nadia-rytm-miasta-v5", OLDER_KEY="nadia-rytm-miasta-v4", OLDEST_KEY="nadia-rytm-miasta-v1";
+/* v8.1: tryby gry i ustawienia niezależne od zapisu.
+   Fabuła = dotychczasowa presja (pokaz dnia 7, czynsz, potrzeby).
+   FREEPLAY = swobodne życie, słabsza presja, pokaz dobrowolny.
+   Eksploracja = zwiedzanie bez presji (potrzeby nie spadają poniżej podłogi,
+   czas płynie wolno, podróże za darmo, brak czynszu i deadline'u). */
+const SETTINGS_KEY="nadia-settings-v1";
+const MODES={
+  story:{label:"fabuła",needScale:1,clockSec:6,showDay:7,rent:true,travelScale:1,needFloor:0,
+    desc:"fabuła: 7 dni do wielkiego pokazu, potrzeby i czynsz jak dotąd."},
+  freeplay:{label:"FREEPLAY",needScale:.45,clockSec:10,showDay:null,rent:false,travelScale:.5,needFloor:0,
+    desc:"FREEPLAY: żyj po swojemu — słabsza presja potrzeb i czasu, brak czynszu, pokaz kiedy chcesz."},
+  explore:{label:"eksploracja",needScale:0,clockSec:40,showDay:null,rent:false,travelScale:0,needFloor:35,
+    desc:"eksploracja: zwiedzaj warszawę bez presji — potrzeby nie spadają, czas płynie wolno, podróże za darmo."},
+};
+function loadSettings(){try{return JSON.parse(localStorage.getItem(SETTINGS_KEY)||"{}")||{};}catch(e){return{};}}
+function saveSettings(patch){try{localStorage.setItem(SETTINGS_KEY,JSON.stringify(Object.assign(loadSettings(),patch)));}catch(e){}}
+let selectedMode=MODES[loadSettings().mode]?loadSettings().mode:"story";
+let selectedQuality=["auto","low","medium","high","ultra"].includes(loadSettings().quality)?loadSettings().quality:"auto";
+function modeCfg(){return MODES[S.mode]||MODES.story;}
+function setMode(m){if(!MODES[m])return false;S.mode=m;selectedMode=m;saveSettings({mode:m});
+  renderHUD();renderActions();save();return true;}
+function showAvailable(){if(S.showDone)return false;
+  const d=modeCfg().showDay;return d==null||S.day>=d;}
 
 const CHARS={
   nadia:{name:"nadia",img:"assets/nadia.webp"},
@@ -101,7 +124,7 @@ function defaultState(){return{
   skills:{taniec:20,makijaz:25,charyzma:15,kondycja:20},
   rel:{piotrek:55,julia:40,basia:45,oliwia:42,maja:35},
   xp:0,level:1,rank:0,followers:737,paris:0,look:"09",looksTried:["09"],
-  owned:[],ach:[],catFed:0,classes:0,showDone:false,freeMode:false,
+  owned:[],ach:[],catFed:0,classes:0,showDone:false,freeMode:false,mode:"story",
   fridge:2,rentDue:7,muted:false,metToday:{},talkedToday:{},outfit:"09",ownedOutfits:["09","pink","white","home"],cleanliness:45,posX:62,
   stats:{earned:0,spent:0,notes:0,days:1},
   phone:{battery:87,posts:[],gallery:[],snaps:[],notifs:[],streaks:{piotrek:12,julia:8,basia:21,oliwia:5,maja:3},zappsy:1658,wallpaper:"assets/nadia.webp",searches:[],liked:{},dmExtra:{}},
@@ -109,10 +132,10 @@ function defaultState(){return{
 let S=defaultState();
 function save(){try{localStorage.setItem(SAVE_KEY,JSON.stringify(S));}catch(e){}}
 function load(){
-  try{const raw=localStorage.getItem(SAVE_KEY);if(raw){S=Object.assign(defaultState(),JSON.parse(raw));return true;}}catch(e){}
-  try{const v5=localStorage.getItem(OLD_KEY);if(v5){S=Object.assign(defaultState(),JSON.parse(v5));
+  try{const raw=localStorage.getItem(SAVE_KEY);if(raw){S=normalizeState(Object.assign(defaultState(),JSON.parse(raw)));return true;}}catch(e){}
+  try{const v5=localStorage.getItem(OLD_KEY);if(v5){S=normalizeState(Object.assign(defaultState(),JSON.parse(v5)));
     toastLater="zapis wczytany. teraz jestem w 3d, patrz na to.";return true;}}catch(e){}
-  try{const v4=localStorage.getItem(OLDER_KEY);if(v4){S=Object.assign(defaultState(),JSON.parse(v4));
+  try{const v4=localStorage.getItem(OLDER_KEY);if(v4){S=normalizeState(Object.assign(defaultState(),JSON.parse(v4)));
     toastLater="zapis wczytany. teraz jestem w 3d, patrz na to.";return true;}}catch(e){}
   try{const old=localStorage.getItem(OLDEST_KEY);if(old){const o=JSON.parse(old);
     S.day=o.day||1;S.money=(o.money!=null?o.money:350);
@@ -123,6 +146,17 @@ function load(){
     toastLater="zapis wczytany. nowa grafika, ta sama ja.";
     return true;}}catch(e){}
   return false;
+}
+function normalizeState(state){if(state)S=state;
+  const d=defaultState();
+  for(const k of["needs","skills","rel","stats","phone"])if(!S[k]||typeof S[k]!=="object")S[k]=d[k];
+  for(const k of Object.keys(d.needs))if(typeof S.needs[k]!=="number"||isNaN(S.needs[k]))S.needs[k]=d.needs[k];
+  for(const k of["owned","ach","ownedOutfits","looksTried"])if(!Array.isArray(S[k]))S[k]=d[k];
+  if(!LOCS[S.loc])S.loc="home";
+  if(!MODES[S.mode])S.mode=(S.freeMode&&S.showDone)?"freeplay":"story";
+  if(typeof S.minutes!=="number"||isNaN(S.minutes))S.minutes=d.minutes;
+  if(typeof S.day!=="number"||S.day<1)S.day=1;
+  return S;
 }
 let toastLater=null,toastTimer=null;
 function toast(t){const el=$("toast");el.textContent=t;el.classList.remove("hidden");
@@ -140,17 +174,21 @@ const sfx={click:()=>beep(660,.07,"triangle",.04),good:()=>{beep(880,.1);setTime
 function fmtTime(){const h=Math.floor(S.minutes/60)%24,m=S.minutes%60;return String(h).padStart(2,"0")+":"+String(m).padStart(2,"0");}
 function advance(min){
   S.minutes+=min;
-  const d=min/60;
+  const d=(min/60)*modeCfg().needScale;
   S.needs.energia=clamp(S.needs.energia-d*4.2,0,100);
   S.needs.sytosc=clamp(S.needs.sytosc-d*5,0,100);
   S.needs.higiena=clamp(S.needs.higiena-d*2.6,0,100);
   S.needs.spoleczne=clamp(S.needs.spoleczne-d*3,0,100);
   if(S.needs.sytosc<20||S.needs.energia<15)S.needs.nastroj=clamp(S.needs.nastroj-d*4,0,100);
-  S.cleanliness=clamp((S.cleanliness==null?45:S.cleanliness)-d*1.6,0,100);renderMess();
+  S.cleanliness=clamp((S.cleanliness==null?45:S.cleanliness)-d*1.6,0,100);
+  const floor=modeCfg().needFloor;
+  if(floor)for(const k of Object.keys(S.needs))S.needs[k]=Math.max(S.needs[k],floor);
+  renderMess();
   if(S.minutes>=24*60){S.minutes-=24*60;}
   renderHUD();save();
 }
-function need(k,v){S.needs[k]=clamp(S.needs[k]+v,0,100);}
+function need(k,v){const floor=v<0?modeCfg().needFloor:0;
+  S.needs[k]=clamp(S.needs[k]+v,floor,100);}
 function addMoney(v){S.money+=v;if(v>0)S.stats.earned+=v;else S.stats.spent-=v;
   if(S.money>=1500)unlock("rich");renderHUD();}
 function addRel(who,v){S.rel[who]=clamp((S.rel[who]||0)+v,0,100);if(S.rel[who]>=80)unlock("friend");}
@@ -201,7 +239,10 @@ function renderHUD(){
   $("hudClock").textContent=fmtTime();
   $("hudWeather").textContent={sun:"☀️",cloud:"☁️",rain:"🌧️",snow:"❄️"}[S.weather]||"☀️";
   $("hudLoc").textContent=LOCS[S.loc].em+" "+LOCS[S.loc].name;
-  $("hudShow").textContent=S.freeMode?"tryb swobodny ✨":(S.day<7?"wielki pokaz za "+(7-S.day)+" dni":S.day===7?"DZIŚ WIELKI POKAZ 💃":"");
+  const showDay=modeCfg().showDay;
+  $("hudShow").textContent=S.showDone?"po pokazie ✨ tryb swobodny":
+    showDay==null?(S.mode==="explore"?"eksploracja 🌆 bez presji":"FREEPLAY ✨ pokaz kiedy chcesz"):
+    (S.day<showDay?"wielki pokaz za "+(showDay-S.day)+" dni":"DZIŚ WIELKI POKAZ 💃");
   $("hudMoney").textContent="💰 "+S.money+" zł";
   $("needs").innerHTML=Object.keys(NEED_LABELS).map(k=>{
     const v=Math.round(S.needs[k]);
@@ -254,13 +295,14 @@ function npcAt(loc){
 function travelCost(from,to,mode){
   const a=LOCS[from],b=LOCS[to];
   const dist=Math.hypot(a.x-b.x,a.y-b.y);
-  if(mode==="metro")return{cost:S.owned.includes("bike")?0:5,min:Math.round(8+dist*.35)};
-  if(mode==="taxi")return{cost:Math.round(12+dist*.5),min:Math.round(6+dist*.3)};
+  const scale=modeCfg().travelScale;
+  if(mode==="metro")return{cost:Math.round((S.owned.includes("bike")?0:5)*scale),min:Math.round(8+dist*.35)};
+  if(mode==="taxi")return{cost:Math.round((12+dist*.5)*scale),min:Math.round(6+dist*.3)};
   return{cost:0,min:Math.round(dist*(S.owned.includes("bike")?.55:1.15))};
 }
 function travel(to,mode){
   mode=mode||"walk";
-  if(to==="paris"&&S.paris<2500){toast("paryż poczeka. najpierw odłóż 2500 zł, nadia");return;}
+  if(to==="paris"&&S.paris<2500&&S.mode!=="explore"){toast("paryż poczeka. najpierw odłóż 2500 zł, nadia");return;}
   const t=travelCost(S.loc,to,mode);
   if(S.money<t.cost){toast("ej, brak kasy na przejazd. serio?");sfx.bad();return;}
   addMoney(-t.cost);advance(t.min);
@@ -327,7 +369,7 @@ function renderActions(){
     A.push(actBtn("💃 prowadź zajęcia hip-hop",()=>startRhythm("zajęcia z dzieciakami","class")));
     A.push(actBtn("🎵 próba do pokazu",()=>startRhythm("próba do pokazu","rehearsal")));
     A.push(actBtn("🏆 warsztaty / konkurs",()=>startRhythm("warsztaty","workshop")));
-    if(S.day===7&&!S.showDone)A.push(actBtn("🌟 WIELKI POKAZ",startShow));
+    if(showAvailable())A.push(actBtn("🌟 WIELKI POKAZ",startShow));
   }
   if(L==="artiaRec"){
     A.push(actBtn("📋 grafik i sprawy",()=>say([["julia","nadia, grafik masz na telefonie. i nie spóźnij się na próbę"],
@@ -354,7 +396,7 @@ function renderActions(){
     addMoney(-28);advance(120);need("nastroj",22);need("spoleczne",6);say([["nadia","dobry film. płakałam trochę, ale cicho."]]);}));
   if(L==="theatre"){
     A.push(actBtn("🎭 próba na scenie",()=>startRhythm("próba na scenie","rehearsal")));
-    if(S.day===7&&!S.showDone)A.push(actBtn("🌟 WIELKI POKAZ",startShow));
+    if(showAvailable())A.push(actBtn("🌟 WIELKI POKAZ",startShow));
   }
   if(["bulwary","bridge","beach","park","lazienki","oldtown","street","estate"].includes(L)){
     A.push(actBtn("🚶 spacer",()=>{advance(40);need("nastroj",12);need("kondycja",6);need("spoleczne",4);
@@ -588,7 +630,7 @@ function openPhone(tab){
   openModal("📱 telefon",html);
 }
 /* RYTM */
-let R=null;
+let R=null,lastRhythmQuit=false;
 function startRhythm(title,kind){
   const diff={class:1,rehearsal:1.3,workshop:1.6,show:1.9}[kind]||1;
   const notes=[];const total=Math.round(36*diff);
@@ -599,6 +641,7 @@ function startRhythm(title,kind){
   drawRhythm();
 }
 function endRhythm(quit){
+  lastRhythmQuit=!!quit;
   cancelAnimationFrame(R.raf);$("rhythm").classList.add("hidden");
   const total=R.notes.length,pct=total?Math.round(R.hitCount/total*100):0;
   const kind=R.kind;R=null;
@@ -669,8 +712,10 @@ function startShow(){
     ["piotrek","(wiadomość) jestem na widowni. pierwszy rząd. dasz radę, wiem to"],
     ["nadia","dobra. oddycham. idę i robię swoje. dla dzieciaków i dla siebie"]],
     ()=>startRhythm("🌟 wielki pokaz","show"));
-  const origEnd=endRhythm;
-  const check=setInterval(()=>{if(!R){clearInterval(check);
+  let sawRhythm=false;
+  const check=setInterval(()=>{if(R)sawRhythm=true;
+    if(sawRhythm&&!R){clearInterval(check);
+    if(lastRhythmQuit){say([["nadia","dobra, przerwałam. pokaz poczeka — wrócę, jak będę gotowa."]],()=>renderActions());save();return;}
     if(!S.showDone){S.showDone=true;S.freeMode=true;unlock("show");
       if(S.rank<3)S.rank=3;
       setScene("theatre","nadia","piotrek");
@@ -688,13 +733,15 @@ function sleep(){
   S.weather=pick(["sun","sun","cloud","rain","snow"]);
   if(S.day>=7)unlock("week");
   let rentMsg="";
-  if(S.day>=S.rentDue){S.rentDue+=7;
+  if(modeCfg().rent&&S.day>=S.rentDue){S.rentDue+=7;
     if(S.money>=220){addMoney(-220);rentMsg=" czynsz -220 zł, auć.";}
     else rentMsg=" nie mam na czynsz... muszę zarobić, serio.";}
   setScene("bedroom","nadia",null);
   const msgs=[["nadia","dzień "+S.day+". kawa, makijaż i do roboty."+rentMsg]];
-  if(S.day===7&&!S.showDone)msgs.push(["nadia","DZIŚ POKAZ. oddychaj, nadia. oddychaj."]);
-  if(S.day<7)msgs.push(["nadia","do pokazu "+(7-S.day)+" dni. dam radę. muszę."]);
+  const showDay=modeCfg().showDay;
+  if(showDay!=null&&S.day>=showDay&&!S.showDone)msgs.push(["nadia","DZIŚ POKAZ. oddychaj, nadia. oddychaj."]);
+  else if(showDay!=null&&S.day<showDay)msgs.push(["nadia","do pokazu "+(showDay-S.day)+" dni. dam radę. muszę."]);
+  else if(!S.showDone)msgs.push(["nadia",S.mode==="explore"?"dzień na zwiedzanie. warszawo, pokaż się.":"dzień po mojemu. bez deadline'u, za to z planem na kawę."]);
   say(msgs);save();
 }
 /* POMOC / START */
@@ -711,10 +758,13 @@ function openHelp(){
     <div class="row"><span>📱 telefon (P)</span><span class="small">prawdziwy smartfon: instagram, snapchat z aparatem 3d, google, wiadomości, połączenia, galeria, mapy, muzyka, bank, żappka i powiadomienia</span></div>
     <div class="row"><span>❤️ ludzie</span><span class="small">julia, basia, oliwia, maja i piotrek — szukaj ich na mapie</span></div>
     <div class="row"><span>🌟 cel</span><span class="small">wielki pokaz dnia 7 i 2500 zł na paryż</span></div>
+    <div class="row"><span>✨ tryby</span><span class="small">na ekranie startowym: fabuła (pokaz dnia 7), FREEPLAY (słabsza presja, pokaz dobrowolny) i eksploracja (bez presji potrzeb, podróże za darmo). jakość grafiki: auto/niska/średnia/wysoka/ultra, też w ustawieniach telefonu</span></div>
     <div class="row"><span>😴 sen</span><span class="small">sypialnia → śpij. potrzeby spadają, dbaj o mnie</span></div>`);
 }
 function startGame(cont){
-  if(cont)load();else{S=defaultState();}
+  if(cont){load();normalizeState();}
+  else{S=defaultState();S.mode=selectedMode;}
+  selectedMode=S.mode;saveSettings({mode:S.mode,quality:selectedQuality});
   if(window.G3D)window.G3D.start();
   $("start").classList.add("hidden");
   ["hud","needs"].forEach(id=>$(id).classList.remove("hidden"));
@@ -722,7 +772,9 @@ function startGame(cont){
   renderHUD();
   if(toastLater){toast(toastLater);toastLater=null;}
   if(!cont)say([["nadia","ej. to ja. dzień 1."],
-    ["nadia","za 7 dni wielki pokaz w artii, a ja muszę ogarnąć pracę, makijaż, kota i życie."],
+    ["nadia",S.mode==="story"?"za 7 dni wielki pokaz w artii, a ja muszę ogarnąć pracę, makijaż, kota i życie.":
+      S.mode==="explore"?"tryb eksploracji: zwiedzamy warszawę bez presji. pokaz i obowiązki poczekają.":
+      "FREEPLAY: żyję po swojemu. pokaz zrobię, kiedy będę gotowa — a dziś kawa i miasto."],
     ["nadia","zaczynamy od kawy i śniadania? kuchnia jest na mapie. albo od razu artia, jak jesteś odważny."]]);
   save();
 }
@@ -736,6 +788,18 @@ $("btnSound").onclick=()=>{S.muted=!S.muted;$("btnSound").textContent=S.muted?"�
   let has=false;
   try{has=!!(localStorage.getItem(SAVE_KEY)||localStorage.getItem(OLD_KEY)||localStorage.getItem(OLDER_KEY));}catch(e){}
   if(has)$("btnContinue").classList.remove("hidden");
+  /* v8.1: wybór trybu i jakości na ekranie startowym */
+  const modeBtns=document.querySelectorAll(".modeBtn");
+  const paintMode=()=>{modeBtns.forEach(b=>b.classList.toggle("on",b.dataset.mode===selectedMode));
+    const d=$("modeDesc");if(d)d.textContent=MODES[selectedMode].desc;};
+  modeBtns.forEach(b=>b.onclick=()=>{selectedMode=b.dataset.mode;saveSettings({mode:selectedMode});
+    sfx.click();paintMode();});
+  paintMode();
+  const qSel=$("qualitySel");
+  if(qSel){qSel.value=selectedQuality;
+    qSel.onchange=()=>{selectedQuality=qSel.value;saveSettings({quality:selectedQuality});
+      if(window.G3D&&window.G3D.setQuality)window.G3D.setQuality(selectedQuality);
+      toast("jakość grafiki: "+qSel.options[qSel.selectedIndex].text);};}
   /* lazy preload głównych teł */
   ["loc-home","loc-artia","loc-street","loc-cafe"].forEach(n=>{const i=new Image();i.src="assets/"+n+".webp";});
 })();
@@ -1052,6 +1116,7 @@ window.NADIA={
   travel, talkNPC, doHotspot, npcAt, renderActions, renderHUD, renderMess,
   openMap, openWardrobe, openMakeup, openPhone, openShop, performClean, saveParis,
   bubble, toast, say, save, advance, need, sfx, pick, clamp,
+  MODES, modeCfg, setMode, showAvailable, loadSettings, saveSettings,
   get dialogOpen(){return !$("dialog").classList.contains("hidden");},
   get modalOpen(){return !$("modalWrap").classList.contains("hidden");},
   get rhythmOpen(){return !$("rhythm").classList.contains("hidden");},

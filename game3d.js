@@ -33,6 +33,61 @@ let started=false,quality=1;
 /* v8.0: Rapier (fizyka) + postprocessing; oba z fallbackiem */
 let RAPIER=null,physWorld=null,physChar=null,physCharCol=null,physReady=false,physAcc=0;
 let composer=null,gtaoPass=null,bloomPass=null,postReady=false,postLevel=2;
+/* v8.1: ustawienia jakości (Auto/Niska/Średnia/Wysoka/Ultra), zapis w
+   localStorage "nadia-settings-v1" — niezależnie od zapisu gry.
+   post: 0=zwykły render, 1=bloom+SMAA, 2=GTAO+bloom+SMAA. */
+const QUALITY_PRESETS={
+  low:   {pixelRatio:1,   shadows:false,shadowSize:1024,post:0,antialias:false},
+  medium:{pixelRatio:1.5, shadows:true, shadowSize:1024,post:1,antialias:true},
+  high:  {pixelRatio:2,   shadows:true, shadowSize:2048,post:2,antialias:true},
+  ultra: {pixelRatio:2.5, shadows:true, shadowSize:4096,post:2,antialias:true},
+};
+function storedQuality(){try{
+  const q=(JSON.parse(localStorage.getItem("nadia-settings-v1")||"{}")||{}).quality;
+  return ["auto","low","medium","high","ultra"].includes(q)?q:"auto";
+}catch(e){return "auto";}}
+let qualityMode=storedQuality();
+function qualityPreset(){
+  if(qualityMode!=="auto")return QUALITY_PRESETS[qualityMode];
+  /* auto: telefon/słabszy sprzęt startuje niżej, potem auto-jakość w pętli */
+  const weak=isTouch||(navigator.hardwareConcurrency||8)<=4;
+  return weak?QUALITY_PRESETS.medium:QUALITY_PRESETS.high;
+}
+function applyQuality(){
+  const pr=qualityPreset();
+  quality=1;
+  if(renderer){
+    const ratio=Math.min(devicePixelRatio,pr.pixelRatio);
+    renderer.setPixelRatio(ratio);
+    if(composer)composer.setPixelRatio(ratio);
+    renderer.shadowMap.enabled=pr.shadows&&!lowQuality;
+  }
+  if(sun){
+    sun.castShadow=pr.shadows&&!lowQuality;
+    const size=isTouch?Math.min(pr.shadowSize,2048):pr.shadowSize;
+    if(sun.shadow.mapSize.x!==size){
+      sun.shadow.mapSize.set(size,size);
+      if(sun.shadow.map){sun.shadow.map.dispose();sun.shadow.map=null;}
+    }
+  }
+  postLevel=pr.post;
+  if(gtaoPass)gtaoPass.enabled=postLevel>=2;
+  return getQuality();
+}
+function setQuality(level){
+  if(!["auto","low","medium","high","ultra"].includes(level))return null;
+  qualityMode=level;
+  try{const cur=JSON.parse(localStorage.getItem("nadia-settings-v1")||"{}")||{};
+    cur.quality=level;localStorage.setItem("nadia-settings-v1",JSON.stringify(cur));}catch(e){}
+  if(level!=="low"&&!postReady&&renderer&&scene&&camera)initPost();
+  return applyQuality();
+}
+function getQuality(){
+  const pr=qualityPreset();
+  return {mode:qualityMode,pixelRatio:renderer?renderer.getPixelRatio():Math.min(devicePixelRatio,pr.pixelRatio),
+    shadows:!!(sun&&sun.castShadow),shadowSize:sun?sun.shadow.mapSize.x:pr.shadowSize,
+    postLevel,postReady};
+}
 window.G3D={ready:false};
 function showErr3D(err){let b=document.getElementById("err3d");
   if(!b){b=document.createElement("div");b.id="err3d";
@@ -61,10 +116,11 @@ function fallback2D(err){
 }
 function init(){
   const wrap=$("gl");
-  renderer=new THREE.WebGLRenderer({antialias:!lowQuality,powerPreference:"high-performance",failIfMajorPerformanceCaveat:false});
-  renderer.setPixelRatio(Math.min(devicePixelRatio,lowQuality?1:(isTouch?1.6:2)));
+  const qPreset=qualityPreset();
+  renderer=new THREE.WebGLRenderer({antialias:!lowQuality&&qPreset.antialias,powerPreference:"high-performance",failIfMajorPerformanceCaveat:false});
+  renderer.setPixelRatio(Math.min(devicePixelRatio,lowQuality?1:qPreset.pixelRatio));
   renderer.setSize(innerWidth,innerHeight);
-  renderer.shadowMap.enabled=!lowQuality;
+  renderer.shadowMap.enabled=!lowQuality&&qPreset.shadows;
   renderer.shadowMap.type=THREE.PCFSoftShadowMap;
   renderer.outputColorSpace=THREE.SRGBColorSpace;
   renderer.toneMapping=THREE.ACESFilmicToneMapping;
@@ -77,8 +133,9 @@ function init(){
 
   hemi=new THREE.HemisphereLight(0xcfe8ff,0x8a7a66,0.85); scene.add(hemi);
   sun=new THREE.DirectionalLight(0xfff2d8,2.4);
-  sun.castShadow=true;
-  sun.shadow.mapSize.set(isTouch?1024:2048,isTouch?1024:2048);
+  sun.castShadow=!lowQuality&&qPreset.shadows;
+  const shadowSize=isTouch?Math.min(qPreset.shadowSize,2048):qPreset.shadowSize;
+  sun.shadow.mapSize.set(shadowSize,shadowSize);
   sun.shadow.camera.left=-42;sun.shadow.camera.right=42;
   sun.shadow.camera.top=42;sun.shadow.camera.bottom=-42;
   sun.shadow.camera.far=220; sun.shadow.bias=-0.0004; sun.shadow.normalBias=0.03; sun.shadow.radius=4;
@@ -1747,7 +1804,8 @@ function updateZone(dt){
   if(loc!==N().S.loc)N().setLocWalk(loc);
   updateNPCAnchors();
   clockT+=0.5;
-  if(clockT>=6){clockT=0;N().advance(1);} /* czas płynie powoli */
+  const clockSec=(N().modeCfg?N().modeCfg().clockSec:6)||6;
+  if(clockT>=clockSec){clockT=0;N().advance(1);} /* tempo czasu zależy od trybu */
 }
 
 /* ---------- MINIMAPA ---------- */
@@ -1894,7 +1952,7 @@ function stepPhysics(dt){
 }
 /* Postprocessing: GTAO + bloom + SMAA; auto-jakość i fallback. */
 async function initPost(){
-  if(lowQuality)return;
+  if(lowQuality||qualityPreset().post===0)return;
   try{
     const [{EffectComposer},{RenderPass},{GTAOPass},{UnrealBloomPass},
            {SMAAPass},{OutputPass}]=await Promise.all([
@@ -1917,7 +1975,8 @@ async function initPost(){
     composer.addPass(bloomPass);
     composer.addPass(new SMAAPass(innerWidth,innerHeight));
     composer.addPass(new OutputPass());
-    postReady=true;postLevel=2;
+    postReady=true;postLevel=qualityPreset().post;
+    gtaoPass.enabled=postLevel>=2;
     console.info("[Nadia3D] postprocessing GTAO+bloom+SMAA ready");
   }catch(err){
     console.warn("[Nadia3D] postprocessing niedostępny — zwykły render",err);
@@ -1987,10 +2046,11 @@ function loopBody(now){
     qualityT+=dt;
     if(qualityT>4){
       qualityT=0;
-      if(fpsEMA<27&&quality>0.55){
+      if(qualityMode==="auto"&&fpsEMA<27&&quality>0.55){
         quality-=0.22;
-        renderer.setPixelRatio(Math.min(devicePixelRatio,2)*quality);
-        if(composer)composer.setPixelRatio(Math.min(devicePixelRatio,2)*quality);
+        const base=Math.min(devicePixelRatio,qualityPreset().pixelRatio);
+        renderer.setPixelRatio(base*quality);
+        if(composer)composer.setPixelRatio(base*quality);
         if(quality<0.8)sun.castShadow=false;
         /* postprocessing: najpierw GTAO off, potem cały composer off */
         if(postLevel===2&&gtaoPass){gtaoPass.enabled=false;postLevel=1;}
@@ -2031,6 +2091,7 @@ function start3D(){
 }
 Object.assign(window.G3D,{
   start:start3D,
+  setQuality,getQuality,
   setLocation,
   setTimeWeather,
   setMess,
