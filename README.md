@@ -132,3 +132,16 @@ Tekstury proceduralne zostają jako zapasowe, gdyby plik się nie wczytał.
 
 ## v6.9
 Prawdziwe fotograficzne tekstury PBR CC0 z Poly Haven (assets/tex2/, 14 zestawów diffuse+normal+roughness, licencje w assets/tex2/LICENCES.md) na podłogach, ulicach, trawie, cegle, dachach i roślinności; fasady i woda zostają z v6.8. Niebo shaderowe z chmurami zachowane (cykl dzień/noc).
+
+## v7.3 — szczegółowe modele CC0 i środowisko PBR
+Profesjonalna, szczegółowa grafika z darmowych bezpiecznych zasobów spoza GitHuba
+(wszystko CC0, źródła w `assets/models/LICENCES.md`): 22 realistyczne modele PBR
+z Poly Haven (kanapa, stoły, krzesła, łóżko, telewizor, lampy, rośliny, poduszki,
+ławki, latarnie uliczne, regały, szafy, biurka, obrazy, zegary, lustro) oraz
+40 modeli Kenney Furniture/Nature Kit (książki, kubki i drobne rekwizyty, sprzęt,
+drzewa, kwiaty, krzewy). Modele ładują się asynchronicznie przez lokalny
+GLTFLoader (`lib/`, three 0.160) i podmieniają bryłowe meble w mieszkaniu,
+Artii i mieście; przy błędzie wczytania zostają bryły zapasowe, kolizje
+i interakcje bez zmian. Środowisko PBR (PMREM) z nieba Poly Haven CC0 daje
+realistyczne odbicia, natężenie podąża za porą dnia; niebo shaderowe z chmurami
+zostaje dla cyklu dzień/noc i pogody.

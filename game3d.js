@@ -3,6 +3,7 @@
    Postacie artykułowane proceduralnie, świat: mieszkanie, Artia, miasto,
    bulwary nad Wisłą, metro, biurowiec, Paryż. Systemy: game.js (window.NADIA). */
 import * as THREE from "three";
+import {GLTFLoader} from "./lib/GLTFLoader.js";
 import {clamp,lerp,angleDelta,turnToward,makeBody,stepBody,jump,collideAll,
         stepProp,pushProp,messCount,OUTFIT3D,groundHeightAt} from "./sim-core.js";
 
@@ -110,6 +111,8 @@ function init(){
   scene.add(stars);
 
   buildWorld();
+  buildDetailedProps();
+  initEnvironment();
   buildCharacters();
   setupInput();
   addEventListener("resize",()=>{
@@ -246,7 +249,7 @@ function texMat(name,rx,ry,rough=0.9,fallback=null,tint=0xffffff){
 
 /* ---------- pomocnicy budowy ---------- */
 const MAT=(color,rough=0.85,metal=0)=>new THREE.MeshStandardMaterial(
-  {color,roughness:rough,metalness:metal});
+  {color,roughness:rough,metalness:metal,envMapIntensity:0.35});
 function box(parent,w,h,d,mat,x,y,z,o={}){
   const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat);
   m.position.set(x,y,z); if(o.ry)m.rotation.y=o.ry;
@@ -565,6 +568,169 @@ function building(parent,x,z,w,d,h,color,sign,signBg="#241239",face=1){
      emissiveMap:signTex(sign,signBg,"#ffffff"),emissiveIntensity:0.25}),
     x,3.4,fz+(face>0?0.03:-0.03),{ry:face>0?0:Math.PI});
   return b;
+}
+
+/* ---------- v7.3: szczegółowe modele CC0 (Poly Haven + Kenney) ----------
+   Ładowane asynchronicznie; gdy model się nie wczyta, zostają bryły fallback.
+   Źródła i licencje: assets/models/LICENCES.md (wszystko CC0). */
+const gltfLoader=new GLTFLoader();
+const modelCache={};
+function loadModel(name){
+  if(!modelCache[name])modelCache[name]=new Promise(res=>{
+    gltfLoader.load("assets/models/"+name+".glb",
+      g=>res(g.scene),undefined,err=>{console.warn("[Nadia3D] model",name,err);res(null);});
+  });
+  return modelCache[name];
+}
+function hideFallbackAt(list){
+  if(!list)return;
+  scene.traverse(o=>{
+    if(!o.isMesh)return;
+    for(const [x,y,z] of list)
+      if(Math.abs(o.position.x-x)<0.02&&Math.abs(o.position.y-y)<0.02&&Math.abs(o.position.z-z)<0.02)
+        o.visible=false;
+  });
+}
+/* w = docelowa szerokość (m) albo o.h = docelowa wysokość; model stoi na y=0 */
+function placeModel(name,x,z,ry,w,o={}){
+  loadModel(name).then(src=>{
+    if(!src)return; /* fallback bryłowy zostaje */
+    const m=src.clone(true);
+    const bb=new THREE.Box3().setFromObject(m),size=new THREE.Vector3();
+    bb.getSize(size);
+    const s=o.h?o.h/Math.max(size.y,0.001):w/Math.max(size.x,0.001);
+    m.scale.setScalar(s);
+    const bb2=new THREE.Box3().setFromObject(m),c=new THREE.Vector3();
+    bb2.getCenter(c);
+    m.position.set(-c.x,-bb2.min.y,-c.z);
+    const wrap=new THREE.Group();
+    wrap.position.set(x,o.y||0,z);wrap.rotation.y=ry||0;
+    wrap.add(m);
+    m.traverse(n=>{if(n.isMesh){n.castShadow=o.shadow!==false;n.receiveShadow=true;
+      const mats=Array.isArray(n.material)?n.material:[n.material];
+      for(const mt of mats)if(mt&&"envMapIntensity" in mt)mt.envMapIntensity=0.55;}});
+    scene.add(wrap);
+    hideFallbackAt(o.hide);
+  }).catch(err=>console.warn("[Nadia3D] placeModel",name,err));
+}
+function mug(parent,x,y,z,color){
+  cyl(parent,0.045,0.038,0.09,MAT(color,0.35),x,y+0.045,z);
+  const h=new THREE.Mesh(new THREE.TorusGeometry(0.032,0.008,8,18,Math.PI),MAT(color,0.35));
+  h.position.set(x+0.05,y+0.045,z);h.rotation.z=-Math.PI/2;parent.add(h);
+  cyl(parent,0.04,0.04,0.006,MAT(0x3a2415,0.25),x,y+0.088,z);
+}
+function buildDetailedProps(){
+  const g=new THREE.Group();scene.add(g);
+  /* --- mieszkanie: salon --- */
+  placeModel("sofa_02",-128,-3.35,0,3.15,{hide:[[-128,0.42,-3.4],[-128,0.85,-3.95],
+    [-129.75,0.62,-3.4],[-126.25,0.62,-3.4],[-128.9,0.78,-3.5],[-127.1,0.78,-3.5]]});
+  placeModel("throw_pillows_01",-128.7,-3.45,0.3,0.85,{y:0.52});
+  placeModel("kenney-pillowBlue",-127.2,-3.5,-0.4,0.5,{y:0.55});
+  placeModel("modern_coffee_table_01",-128,-1.2,Math.PI/2,1.7,{hide:[[-128,0.42,-1.2]]});
+  placeModel("kenney-cabinetTelevisionDoors",-128,2.95,Math.PI,2.7);
+  placeModel("television_02",-126.2,2.9,Math.PI+0.5,0.75,{y:0.62});
+  placeModel("kenney-speaker",-129.9,2.9,Math.PI,0.42,{y:0.62});
+  placeModel("kenney-speakerSmall",-126.9,-3.9,0.4,0.4,{y:0.0});
+  placeModel("wooden_bookshelf_worn",-133.25,5.5,Math.PI/2,2.5,{hide:[[-133.6,1.05,5.5]]});
+  placeModel("kenney-books",-128.35,-1.15,0.4,0.34,{y:0.42});
+  placeModel("potted_plant_02",-133,9.8,0,1.15);
+  placeModel("potted_plant_02",-123.2,10.2,2.1,0.9);
+  placeModel("kenney-plantSmall1",-128.9,2.95,0,0.3,{y:0.62});
+  placeModel("hanging_picture_frame_01",-130,10.82,Math.PI,0.85,{y:1.35,shadow:false});
+  placeModel("hanging_picture_frame_01",-126,10.82,Math.PI,0.7,{y:1.5,shadow:false});
+  placeModel("wall_clock",-124,10.85,Math.PI,0.5,{y:2.05,shadow:false});
+  placeModel("modern_ceiling_lamp_01",-128,0,0,0.65,{y:2.28,shadow:false});
+  placeModel("kenney-lampRoundFloor",-130.6,-4.6,0,0.55);
+  placeModel("kenney-coatRackStanding",-111.2,2.2,0,0.65);
+  placeModel("kenney-rugRound",-124.5,8.6,0,1.5,{y:0.02,shadow:false});
+  mug(g,-127.7,0.42,-1.35,0xff8fab);mug(g,-128.5,0.42,-0.95,0x7b2ff7);
+  /* --- kuchnia --- */
+  placeModel("dining_table",-116,-6.2,0,2.3);
+  placeModel("dining_chair_02",-116.8,-5.25,Math.PI,0.55);
+  placeModel("dining_chair_02",-115.2,-5.25,Math.PI,0.55);
+  placeModel("painted_wooden_chair_01",-116.8,-7.15,0,0.55);
+  placeModel("painted_wooden_chair_01",-115.2,-7.15,0,0.55);
+  placeModel("kenney-kitchenCoffeeMachine",-113.2,-10.45,0,0.42,{y:0.99});
+  placeModel("kenney-toaster",-118.6,-10.45,0.3,0.36,{y:0.99});
+  placeModel("kenney-kitchenFridgeLarge",-120.8,-10.4,0,1.15,{hide:[[-120.8,0.98,-10.45]]});
+  placeModel("kenney-plantSmall2",-116,-6.2,0,0.32,{y:0.82});
+  mug(g,-116.5,0.82,-6.0,0x2ea8a0);mug(g,-115.5,0.82,-6.45,0xffd166);
+  /* --- sypialnia --- */
+  placeModel("vintage_day_bed",-119,8.8,Math.PI/2,3.0,{hide:[[-119,0.28,8.8],[-119,0.58,8.8],
+    [-119,0.66,8.35],[-119.45,0.72,10.05],[-118.55,0.72,10.05],[-119,0.85,10.35]]});
+  placeModel("painted_wooden_cabinet",-120.6,4.6,0,1.9,{hide:[[-120.6,1.2,4.6]]});
+  placeModel("side_table_01",-117.6,10.4,0,0.62,{hide:[[-117.6,0.3,10.4]]});
+  placeModel("alarm_clock_01",-117.6,10.4,2.8,0.2,{y:0.62});
+  placeModel("kenney-lampRoundTable",-117.35,10.55,0,0.34,{y:0.62});
+  placeModel("kenney-books",-117.85,10.2,0.7,0.3,{y:0.62});
+  placeModel("drawer_cabinet",-113.2,4.7,Math.PI,1.0);
+  /* --- łazienka --- */
+  placeModel("kenney-bathtub",-111,8.6,Math.PI/2,2.4,{hide:[[-111,0.31,8.6],[-111,0.58,8.6]]});
+  placeModel("kenney-toilet",-115,10.15,Math.PI,0.62,{hide:[[-115,0.23,10.2]]});
+  placeModel("kenney-bathroomSink",-111,4.2,0,0.85,{hide:[[-111,0.38,4.2]]});
+  placeModel("ornate_mirror_01",-111,3.9,0,0.8,{y:1.25,shadow:false});
+  placeModel("kenney-plantSmall3",-110.6,10.4,0,0.34);
+  /* --- studio makijażu --- */
+  placeModel("metal_office_desk",-116,-3.35,0,2.7,{hide:[[-116,0.78,-3.4],[-117.2,0.39,-3.4],[-114.8,0.39,-3.4]]});
+  placeModel("kenney-chairDesk",-116,-2.45,Math.PI,0.68,{hide:[[-116,0.52,-2.5]]});
+  placeModel("kenney-laptop",-116.8,-3.35,0.25,0.42,{y:0.8});
+  placeModel("kenney-radio",-115.1,-3.4,-0.3,0.5,{y:0.8});
+  placeModel("planter_pot_clay",-111,-3.6,0,0.5);
+  /* listwy przypodłogowe w mieszkaniu */
+  const skirt=MAT(0xf4ede2,0.7);
+  box(g,23.8,0.11,0.04,skirt,-122,0.055,-10.86,{shadow:false});
+  box(g,23.8,0.11,0.04,skirt,-122,0.055,10.86,{shadow:false});
+  box(g,0.04,0.11,21.8,skirt,-133.86,0.055,0,{shadow:false});
+  box(g,0.04,0.11,21.8,skirt,-110.14,0.055,0,{shadow:false});
+  /* --- Artia --- */
+  placeModel("metal_office_desk",-88,-3,0,3.5,{hide:[[-88,0.56,-3],[-88,1.16,-3]]});
+  placeModel("kenney-computerScreen",-88.7,-3.15,0,0.62,{y:1.06});
+  placeModel("kenney-computerKeyboard",-88.7,-2.8,0,0.5,{y:1.06});
+  placeModel("kenney-chairDesk",-88,-3.95,0,0.68);
+  placeModel("painted_wooden_bench",-88,7.5,0,2.5,{hide:[[-88,0.42,7.5]]});
+  placeModel("kenney-benchCushion",-88,5.2,0,1.9);
+  placeModel("potted_plant_02",-91,9.8,0.7,1.05);
+  placeModel("potted_plant_02",-85.2,9.8,2.4,0.9);
+  placeModel("wooden_bookshelf_worn",-91.4,-6,Math.PI/2,2.3);
+  placeModel("kenney-bookcaseOpen",-65.2,8.6,-Math.PI/2,1.5);
+  placeModel("kenney-speaker",-82.5,9.8,Math.PI,0.55,{y:0.98});
+  placeModel("kenney-speaker",-71.5,9.8,Math.PI,0.55,{y:0.98});
+  for(const lx of[-81,-77,-73])
+    placeModel("modern_ceiling_lamp_01",lx,0,0,0.7,{y:2.68,shadow:false});
+  placeModel("hanging_picture_frame_01",-88,10.82,Math.PI,0.9,{y:1.7,shadow:false});
+  placeModel("wall_clock",-77,-10.82,0,0.55,{y:2.6,shadow:false});
+  placeModel("kenney-trashcan",-84.8,-1.8,0,0.42);
+  placeModel("kenney-coatRackStanding",-69.2,-9.8,0,0.65);
+  /* --- miasto: latarnie, ławki, zieleń --- */
+  for(const [lx,lz] of[[-26,5.2],[0,5.2],[26,5.2],[52,5.2],[-13,-5.2],[13,-5.2],[39,-5.2]])
+    placeModel("street_lamp_01",lx,lz,lz>0?Math.PI:0,0.85);
+  for(const [bx,bz,br] of[[-30,16,0],[-38,16,0],[50,14,0.6],[62,10,-0.6],[-14,14.5,0],[18,14.5,0]])
+    placeModel("painted_wooden_bench",bx,bz,br,1.9);
+  for(const [tx,tz,ts] of[[-36,28,5.2],[-28,30,4.4],[30,36,5.6],[40,26,4.8],[54,24,4.6],[-48,-14,5.0]])
+    placeModel("kenney-tree_oak",tx,tz,tx*0.37,ts);
+  for(const [tx,tz] of[[24,34],[46,32],[-44,26]])
+    placeModel("kenney-tree_pineTallA_detailed",tx,tz,tz*0.21,3.6);
+  for(let i=0;i<14;i++){
+    const fx=-40+i*6.5,fz=i%2?12.6:-12.6;
+    placeModel(i%3?"kenney-flower_redA":"kenney-flower_yellowA",fx,fz,i*0.8,0.55,{shadow:false});
+    placeModel("kenney-plant_bushDetailed",fx+2.6,fz*1.04,i*1.3,1.15);
+  }
+  placeModel("planter_pot_clay",-16.5,12.8,0,0.85);
+  placeModel("planter_pot_clay",-11.5,12.8,0,0.85);
+  placeModel("kenney-rock_largeA",88,20,0.7,1.6);
+  placeModel("kenney-rock_largeA",92,12,2.2,1.2);
+}
+/* środowisko PBR z nieba Poly Haven (CC0): odbicia na materiałach,
+   natężenie podąża za porą dnia w setTimeWeather */
+let envMats=null;
+function initEnvironment(){
+  new THREE.TextureLoader().load("assets/models/sky-env.webp",tex=>{
+    tex.mapping=THREE.EquirectangularReflectionMapping;
+    tex.colorSpace=THREE.SRGBColorSpace;
+    const pm=new THREE.PMREMGenerator(renderer);
+    scene.environment=pm.fromEquirectangular(tex).texture;
+    tex.dispose();pm.dispose();
+  },undefined,err=>console.warn("[Nadia3D] sky env",err));
 }
 
 function buildApartment(g){
@@ -1486,6 +1652,13 @@ function setTimeWeather(minutes,weather){
   moon.position.set(px-50,70,pz-40);
   moon.intensity=0.55*(1-dayF);
   hemi.intensity=0.28+0.62*dayF;
+  if(scene&&scene.environment){
+    if(!envMats){envMats=new Set();scene.traverse(o=>{if(o.isMesh){
+      const ms=Array.isArray(o.material)?o.material:[o.material];
+      for(const mt of ms)if(mt&&"envMapIntensity" in mt)envMats.add(mt);}});}
+    const ei=0.10+0.42*dayF;
+    for(const mt of envMats)mt.envMapIntensity=ei;
+  }
   const top=new THREE.Color(0x0a1230).lerp(new THREE.Color(0x3d7ac8),dayF);
   const bot=new THREE.Color(0x1a2340).lerp(new THREE.Color(0xd8ecfa),dayF);
   if(duskF>0.15){bot.lerp(new THREE.Color(0xff9a5c),duskF*0.55);
