@@ -9,6 +9,8 @@ import {
   clamp, lerp, angleDelta, turnToward, makeBody, stepBody, jump,
   collideCircleAABB, collideAll, stepProp, pushProp, messCount,
   OUTFIT3D, groundHeightAt, GRAVITY,
+  PED_ROUTES, routeLength, routePoint, pedCountForPreset,
+  snapShadowCenter, validatePos3D,
 } from "../sim-core.js";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -123,6 +125,95 @@ ok(near(turnToward(0, 0.1, 0.3), 0.1), "turnToward cel w zasięgu");
   ok(html.includes('id="qualitySel"'), "ekran startowy: wybór jakości");
   for (const q of ["auto", "low", "medium", "high", "ultra"])
     ok(html.includes('value="' + q + '"'), "ekran startowy: jakość " + q);
+}
+
+/* ---------- v8.2: piesi, cienie, zapis pozycji ---------- */
+{
+  ok(PED_ROUTES.length>=5,"trasy pieszych: co najmniej 5 pętli");
+  for(const [i,route] of PED_ROUTES.entries()){
+    ok(route.length>=3&&routeLength(route)>40,"trasa pieszych "+i+" ma sensowną długość");
+    const a=routePoint(route,0),b=routePoint(route,routeLength(route));
+    ok(near(a.x,b.x,1e-9)&&near(a.z,b.z,1e-9),"trasa pieszych "+i+" jest zamkniętą pętlą");
+    const mid=routePoint(route,routeLength(route)/3);
+    ok(isFinite(mid.x)&&isFinite(mid.z)&&isFinite(mid.heading),"trasa pieszych "+i+" punkt pośredni");
+    /* piesi nie chodzą po mieszkaniu/Artii (x<-60) ani po wodzie Wisły */
+    let safe=true;
+    for(let d=0;d<routeLength(route);d+=2){
+      const pt=routePoint(route,d);
+      if(pt.x<-60||(pt.x>60.5&&pt.x<81.5&&Math.abs(pt.z)>3.4))safe=false;
+    }
+    ok(safe,"trasa pieszych "+i+" omija wnętrza i wodę");
+  }
+  ok(pedCountForPreset("low")<pedCountForPreset("medium")&&
+     pedCountForPreset("medium")<pedCountForPreset("high")&&
+     pedCountForPreset("high")<pedCountForPreset("ultra"),
+     "gęstość pieszych rośnie z jakością");
+  ok(pedCountForPreset("nie-ma")===pedCountForPreset("medium"),"nieznany preset = średnia gęstość");
+
+  const snap=snapShadowCenter(10.03,-7.97,42,2048);
+  ok(near(snap.x/snap.texel,Math.round(snap.x/snap.texel),1e-9)&&
+     near(snap.z/snap.texel,Math.round(snap.z/snap.texel),1e-9),
+     "środek cieni przyciągnięty do siatki texeli");
+  ok(Math.abs(snap.x-10.03)<=snap.texel&&Math.abs(snap.z+7.97)<=snap.texel,
+     "snap cieni nie przesuwa środka dalej niż texel");
+  const snap2=snapShadowCenter(10.03+snap.texel*0.4,-7.97,42,2048);
+  ok(snap2.x===snap.x,"mały ruch gracza nie przesuwa frustum cieni (brak migotania)");
+
+  ok(validatePos3D({x:6,z:7,heading:3.1,loc:"street"}).loc==="street","pozycja 3D poprawna");
+  ok(validatePos3D({x:NaN,z:0})===null,"pozycja 3D NaN odrzucona");
+  ok(validatePos3D({x:"6",z:7})===null,"pozycja 3D jako tekst odrzucona");
+  ok(validatePos3D({x:9999,z:0})===null,"pozycja 3D poza światem odrzucona");
+  ok(validatePos3D(null)===null&&validatePos3D([1,2])===null,"pozycja 3D null/tablica odrzucona");
+  ok(Math.abs(validatePos3D({x:0,z:0,heading:Math.PI*3}).heading)<=Math.PI,
+     "heading pozycji znormalizowany");
+
+  const game=readFileSync(join(ROOT,"game.js"),"utf8");
+  const g3d=readFileSync(join(ROOT,"game3d.js"),"utf8");
+  ok(game.includes("S.lastPayDay===S.day"),"cooldown wypłaty: raz dziennie");
+  ok(game.includes("Math.min(S.classes,20)"),"bonus wypłaty za zajęcia ma limit");
+  ok(game.includes("backup-corrupt"),"uszkodzony zapis zachowywany jako kopia");
+  ok(game.includes("capturePos3D")&&game.includes("pos3d"),"zapis pozycji 3D w save()");
+  ok((game.match(/function openMap\(\)/g)||[]).length===1,"jedna definicja openMap (martwy duplikat usunięty)");
+  ok(g3d.includes("updatePedestrians")&&g3d.includes("buildPedestrians"),"system pieszych w game3d");
+  ok(g3d.includes("pedestrians:6")&&g3d.includes("pedestrians:24"),"presety jakości sterują liczbą pieszych");
+  ok(g3d.includes("updateSunShadow")&&g3d.includes("snapShadowCenter"),"cienie słońca podążają ze snapem");
+  ok(g3d.includes("function restorePos")&&g3d.includes("validatePos3D"),"odtwarzanie pozycji 3D z walidacją");
+}
+
+/* ---------- v8.2: wydajność (presety i mechanizmy) ---------- */
+{
+  const g3d=readFileSync(join(ROOT,"game3d.js"),"utf8");
+  const preset=name=>{
+    const m=g3d.match(new RegExp(name+":\\s*\\{([^}]+)\\}"));
+    const o={}; if(!m)return o;
+    for(const kv of m[1].split(",")){
+      const [k,v]=kv.split(":").map(x=>x.trim());
+      o[k]=v==="true"?true:v==="false"?false:parseFloat(v);
+    }
+    return o;
+  };
+  const low=preset("low"),med=preset("medium"),high=preset("high"),ultra=preset("ultra");
+  ok(low.pixelRatio<=1&&med.pixelRatio<=1.25&&high.pixelRatio<=1.5&&ultra.pixelRatio<=2,
+    "limity pixelRatio: niska1/średnia1.25/wysoka1.5/ultra2");
+  ok(low.post===0&&med.post===1&&high.post===2&&ultra.post===2,
+    "GTAO (post=2) tylko Wysoka/Ultra");
+  ok(!low.shadows&&med.shadowSize<=1024&&ultra.shadowSize<=2048,
+    "cienie: brak na Niskiej, maks 2048 na Ultra");
+  ok(low.viewDist<med.viewDist&&med.viewDist<high.viewDist&&high.viewDist<ultra.viewDist,
+    "zasięg widoczności rośnie z jakością");
+  ok(low.pedestrians<=6&&ultra.pedestrians<=24,"twardy limit pieszych wg jakości");
+  ok(g3d.includes("dynScale")&&g3d.includes("fpsEMA<42")&&g3d.includes("fpsEMA>57"),
+    "Auto: dynamiczna rozdzielczość z histerezą");
+  ok(g3d.includes("registerCullable")&&g3d.includes("updateCulling"),
+    "culling widoczności wg odległości");
+  ok(g3d.includes("lampLightCount<5"),"limit świateł punktowych latarni");
+  ok(g3d.includes("modelQueue")&&g3d.includes("modelLoading>=3"),
+    "leniwa kolejka modeli GLB (maks 3 naraz)");
+  ok(g3d.includes("Math.ceil(innerWidth/2)")&&g3d.includes("gtaoPass.setSize"),
+    "GTAO w połowie rozdzielczości");
+  ok(g3d.includes("PERF_DEBUG")&&g3d.includes("perf=1"),"licznik FPS tylko ?perf=1");
+  ok(g3d.includes("document.hidden"),"pauza renderu przy ukrytej karcie");
+  ok(g3d.includes("matCache")&&g3d.includes("geoCache"),"cache materiałów i geometrii");
 }
 
 console.log(`\nsmoke: ${passed} OK, ${failed} błędów`);

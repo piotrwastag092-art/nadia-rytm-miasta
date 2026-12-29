@@ -178,3 +178,32 @@ praca na gałęzi `development`, kopia v8.0: `backup-v8.0-2026-12-29`):
   `sim-core`, integralność ścieżek zasobów, konfiguracja trybów i jakości.
 - Poprawki: pokaz dostępny także po dniu 7 (koniec soft-locka fabuły),
   przerwanie gry rytmicznej nie zalicza pokazu, walidacja wczytywanego zapisu.
+
+## v8.2 — wydajność, żyjące miasto, twardszy zapis
+
+Etap 2 rozbudowy; priorytetem była płynność (zgłoszone zacięcia v8.1):
+
+- **Wydajność**: Auto dynamicznie skaluje rozdzielczość wg czasu klatki
+  (szybko w dół, ostrożnie w górę), a przy dalszym obciążeniu wyłącza GTAO
+  i cienie. Limity pixelRatio: Niska 1, Średnia 1,25, Wysoka 1,5, Ultra 2.
+  GTAO tylko na Wysoka/Ultra i w połowie rozdzielczości. Widoczność wg
+  odległości (dalekie budynki/rekwizyty/modele GLB ukryte, cienie tylko
+  pobliskich obiektów), limit świateł punktowych latarni, cache materiałów
+  i geometrii, leniwe ładowanie modeli GLB (najpierw okolica startu,
+  maks. 3 naraz), anizotropia tekstur wg jakości, pauza przy ukrytej
+  karcie. Diagnostyka: dopisz `?perf=1` do adresu gry (licznik FPS).
+  Jeśli nadal jest słabo, ustaw jakość **Niska** na ekranie startowym
+  albo w ustawieniach telefonu.
+- **Żyjące miasto**: piesi przechodnie na chodnikach centrum, bulwarach,
+  w parku, na Starym Mieście i w Łazienkach (istniejące sprite'y postaci
+  z różnym wyglądem, wzrostem i prędkością). Omijają Nadię, czasem
+  przystają; gęstość zależy od jakości, pory dnia i pogody, we wnętrzach
+  ich nie ma.
+- **Cienie słońca** podążają za graczem ze snapem do siatki texeli
+  (koniec dryfu/migotania przy chodzeniu).
+- **Zapis gry**: zapisywana i odtwarzana jest pozycja 3D Nadii (strefa +
+  współrzędne) przy kontynuacji; walidacja przy wczytywaniu, uszkodzony
+  zapis zachowywany jako kopia zapasowa, obsługa braku miejsca
+  (postęp zapisywany bez galerii zdjęć).
+- Wypłata w Artii raz dziennie (koniec farmienia), usunięty martwy
+  duplikat `openMap`, testy smoke rozszerzone (`node tests/smoke.mjs`).
