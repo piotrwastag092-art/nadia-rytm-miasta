@@ -30,6 +30,9 @@ const groundY=(x,z)=>groundHeightAt(x,z,BRIDGE,STAGE);
 let renderer,scene,camera,sun,hemi,moon,stars,skyDome,water,neonLight;
 const colliders=[],interactables=[],doors=[],props=[],messItems=[],lampGlows=[];
 let started=false,quality=1;
+/* v8.0: Rapier (fizyka) + postprocessing; oba z fallbackiem */
+let RAPIER=null,physWorld=null,physChar=null,physCharCol=null,physReady=false,physAcc=0;
+let composer=null,gtaoPass=null,bloomPass=null,postReady=false,postLevel=2;
 window.G3D={ready:false};
 function showErr3D(err){let b=document.getElementById("err3d");
   if(!b){b=document.createElement("div");b.id="err3d";
@@ -115,9 +118,12 @@ function init(){
   initEnvironment();
   buildCharacters();
   setupInput();
+  initPhysics();   /* async: Rapier; do tego czasu fizyka sim-core */
+  initPost();      /* async: GTAO+bloom+SMAA; fallback zwykły render */
   addEventListener("resize",()=>{
     camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();
     renderer.setSize(innerWidth,innerHeight);
+    if(composer)composer.setSize(innerWidth,innerHeight);
   });
   window.G3D.ready=true;
   setTimeWeather(N()&&N().S?N().S.minutes:600,N()&&N().S?N().S.weather:"sun");
@@ -860,12 +866,17 @@ function buildApartment(g){
   /* popychane pudełka */
   addProp(g,-125.5,6.5,0.30,0.25,0xb58a5a,"box");
   addProp(g,-129.5,-7,0.26,0.25,0x9a7a52,"box");
+  addProp(g,-123.2,1.8,0.09,0.18,0xff8fab,"cup");
+  addProp(g,-127.2,5.2,0.22,0.68,0x4a7ad8,"ball");
 }
 function addProp(g,x,z,r,bounce,color,kind){
   let mesh;
   if(kind==="ball"){mesh=sph(g,r,MAT(color,0.55),x,r,z);
     const stripe=new THREE.Mesh(new THREE.TorusGeometry(r*0.99,r*0.16,8,24),MAT(0xffffff,0.6));
     mesh.add(stripe);}
+  else if(kind==="cup"){mesh=new THREE.Group();
+    const cup=cyl(mesh,r*0.85,r*0.65,r*1.7,MAT(color,0.35),0,0,0);
+    cup.position.y=0;mesh.position.set(x,r,z);g.add(mesh);}
   else mesh=box(g,r*2,r*2,r*2,MAT(color,0.95),x,r,z);
   const p={mesh,x,y:r,z,vx:0,vy:0,vz:0,r,bounce,spin:0,kind};
   props.push(p);return p;
@@ -1433,8 +1444,8 @@ function updatePlayer(dt,t){
     }
   }
   const gy=groundY(b.x,b.z);
-  const sp=stepBody(b,dt,input,speed,gy);
-  collideAll(b,colliders);
+  let sp=stepPlayerRapier(dt,input,speed,gy);
+  if(sp==null){sp=stepBody(b,dt,input,speed,gy);collideAll(b,colliders);}
   /* nie wchodź do wody poza mostem/plażą */
   if(b.x>60.5&&b.x<81.5&&Math.abs(b.z)>3.4&&b.y<0.4){
     b.x=b.x<71?60.5:81.5;b.vx=0;
@@ -1442,7 +1453,7 @@ function updatePlayer(dt,t){
   b.y=Math.max(b.y,groundY(b.x,b.z));
   player.speed=(mode==="clean"&&cleanState&&cleanState.phase==="scrub")?0:sp;
   /* popychane obiekty */
-  for(const p of props){
+  if(!physReady)for(const p of props){
     if(pushProp(b,p)&&Math.abs(p.vx)+Math.abs(p.vz)>1.2)
       burst(p.x,0.4,p.z,0xffd166,4);
   }
@@ -1775,6 +1786,153 @@ function drawMinimap(dt){
   g.beginPath();g.arc(W/2,H/2,W/2-2,0,7);g.stroke();
 }
 
+
+/* ---------- v8.0 FIZYKA RAPIER (Apache-2.0) + POSTPROCESSING (MIT) ----------
+   Rapier: grawitacja, statyczne collidery z listy AABB świata, dynamiczne
+   rekwizyty (tarcie/restytucja), kinematic character controller Nadii
+   (kapsuła, autostep, slope, popychanie dynamicznych ciał).
+   Przy błędzie ładowania gra zostaje na fizyce sim-core (fallback). */
+async function initPhysics(){
+  try{
+    const R=await import("./lib/rapier.js");
+    await R.init();
+    RAPIER=R;
+    physWorld=new R.World({x:0,y:-9.81,z:0});
+    physWorld.timestep=1/60;
+    /* podłoże świata */
+    const ground=physWorld.createRigidBody(R.RigidBodyDesc.fixed());
+    physWorld.createCollider(R.ColliderDesc.cuboid(400,0.5,400)
+      .setTranslation(0,-0.5,0).setFriction(0.9),ground);
+    /* statyczne collidery z AABB (ściany, meble, budynki) */
+    for(const c of colliders){
+      const w=Math.max(c.maxX-c.minX,0.05),d=Math.max(c.maxZ-c.minZ,0.05);
+      const rb=physWorld.createRigidBody(R.RigidBodyDesc.fixed()
+        .setTranslation((c.minX+c.maxX)/2,1.1,(c.minZ+c.maxZ)/2));
+      physWorld.createCollider(R.ColliderDesc.cuboid(w/2,1.1,d/2)
+        .setFriction(0.7),rb);
+    }
+    /* dynamiczne rekwizyty */
+    for(const p of props){
+      const rb=physWorld.createRigidBody(R.RigidBodyDesc.dynamic()
+        .setTranslation(p.x,p.y,p.z)
+        .setLinearDamping(0.15).setAngularDamping(0.35)
+        .setCcdEnabled(p.kind==="ball"));
+      const desc=(p.kind==="ball"?R.ColliderDesc.ball(p.r)
+        :R.ColliderDesc.cuboid(p.r,p.r,p.r))
+        .setRestitution(p.bounce||0.25)
+        .setFriction(p.kind==="ball"?0.55:0.85)
+        .setDensity(p.kind==="ball"?0.6:1.4);
+      physWorld.createCollider(desc,rb);
+      p.rb=rb;
+    }
+    /* kinematic character controller Nadii */
+    const b=player.body;
+    physChar=physWorld.createRigidBody(R.RigidBodyDesc.kinematicPositionBased()
+      .setTranslation(b.x,b.y+0.87,b.z));
+    physCharCol=physWorld.createCollider(
+      R.ColliderDesc.capsule(0.55,0.32).setFriction(0.6),physChar);
+    const cc=physWorld.createCharacterController(0.02);
+    cc.setUp({x:0,y:1,z:0});
+    cc.setMaxSlopeClimbAngle(50*Math.PI/180);
+    cc.setMinSlopeSlideAngle(35*Math.PI/180);
+    cc.enableAutostep(0.42,0.22,true);
+    cc.enableSnapToGround(0.32);
+    cc.setApplyImpulsesToDynamicBodies(true);
+    cc.setCharacterMass(18);
+    physChar.controller=cc;
+    physReady=true;
+    console.info("[Nadia3D] Rapier physics ready:",colliders.length,"static colliders,",props.length,"dynamic props");
+  }catch(err){
+    console.warn("[Nadia3D] Rapier niedostępny — fizyka sim-core",err);
+    physReady=false;physWorld=null;
+  }
+}
+/* Krok postaci przez Rapiera; zwraca prędkość poziomą albo null (fallback). */
+function stepPlayerRapier(dt,input,speed,gy){
+  if(!physReady)return null;
+  const b=player.body;
+  /* prędkość życzeniowa jak w sim-core (przyspieszenie/tarcie) */
+  const accel=b.grounded?42:14;
+  const k=clamp(accel*dt/Math.max(speed,0.001),0,1);
+  if(input.x||input.z){b.vx=lerp(b.vx,input.x*speed,k);b.vz=lerp(b.vz,input.z*speed,k);}
+  else{const f=b.grounded?Math.pow(0.0001,dt):Math.pow(0.4,dt);b.vx*=f;b.vz*=f;
+    if(Math.hypot(b.vx,b.vz)<0.02){b.vx=0;b.vz=0;}}
+  b.vy+=-22*dt;
+  const oldY=b.y;
+  let newY=b.y+b.vy*dt;
+  if(newY<=gy){newY=gy;if(b.vy<0)b.vy=0;b.grounded=true;}else b.grounded=false;
+  /* teleport (setLocation/sen): zsynchronizuj kapsułę */
+  const cp=physChar.translation();
+  if(Math.hypot(cp.x-b.x,cp.z-b.z)>2.5)
+    physChar.setTranslation({x:b.x,y:b.y+0.87,z:b.z},true);
+  const desired={x:b.vx*dt,y:newY-oldY,z:b.vz*dt};
+  const cc=physChar.controller;
+  cc.computeColliderMovement(physCharCol,desired);
+  const mv=cc.computedMovement();
+  const pos=physChar.translation();
+  const nx=pos.x+mv.x,nz=pos.z+mv.z;
+  physChar.setNextKinematicTranslation({x:nx,y:newY+0.87,z:nz});
+  b.x=nx;b.z=nz;b.y=newY;
+  if(cc.computedGrounded())b.grounded=true;
+  return Math.hypot(b.vx,b.vz);
+}
+function stepPhysics(dt){
+  if(!physReady)return;
+  physAcc+=Math.min(dt,0.05);
+  let n=0;
+  while(physAcc>=1/60&&n<3){physWorld.step();physAcc-=1/60;n++;}
+  if(n===3)physAcc=0;
+  for(const p of props){
+    if(!p.rb)continue;
+    const tr=p.rb.translation(),rot=p.rb.rotation();
+    p.x=tr.x;p.y=tr.y;p.z=tr.z;
+    const lv=p.rb.linvel();p.vx=lv.x;p.vy=lv.y;p.vz=lv.z;
+    p.mesh.position.set(tr.x,tr.y,tr.z);
+    p.mesh.quaternion.set(rot.x,rot.y,rot.z,rot.w);
+    p.spin+=Math.hypot(lv.x,lv.z)*dt*2.2;
+  }
+}
+/* Postprocessing: GTAO + bloom + SMAA; auto-jakość i fallback. */
+async function initPost(){
+  if(lowQuality)return;
+  try{
+    const [{EffectComposer},{RenderPass},{GTAOPass},{UnrealBloomPass},
+           {SMAAPass},{OutputPass}]=await Promise.all([
+      import("./lib/postprocessing/EffectComposer.js"),
+      import("./lib/postprocessing/RenderPass.js"),
+      import("./lib/postprocessing/GTAOPass.js"),
+      import("./lib/postprocessing/UnrealBloomPass.js"),
+      import("./lib/postprocessing/SMAAPass.js"),
+      import("./lib/postprocessing/OutputPass.js")]);
+    composer=new EffectComposer(renderer);
+    composer.addPass(new RenderPass(scene,camera));
+    gtaoPass=new GTAOPass(scene,camera,innerWidth,innerHeight);
+    gtaoPass.output=GTAOPass.OUTPUT.Default;
+    gtaoPass.blendIntensity=0.85;
+    gtaoPass.updateGtaoMaterial({radius:0.32,distanceExponent:1.2,
+      thickness:1.0,scale:1.0,samples:16});
+    composer.addPass(gtaoPass);
+    bloomPass=new UnrealBloomPass(
+      new THREE.Vector2(innerWidth,innerHeight),0.32,0.55,0.85);
+    composer.addPass(bloomPass);
+    composer.addPass(new SMAAPass(innerWidth,innerHeight));
+    composer.addPass(new OutputPass());
+    postReady=true;postLevel=2;
+    console.info("[Nadia3D] postprocessing GTAO+bloom+SMAA ready");
+  }catch(err){
+    console.warn("[Nadia3D] postprocessing niedostępny — zwykły render",err);
+    composer=null;postReady=false;
+  }
+}
+function renderFrame(){
+  if(postReady&&composer&&postLevel>0){
+    try{composer.render();return;}
+    catch(err){console.warn("[Nadia3D] composer error — fallback render",err);
+      postReady=false;composer=null;}
+  }
+  renderer.render(scene,camera);
+}
+
 /* ---------- PĘTLA GŁÓWNA ---------- */
 let lastT=performance.now(),fpsEMA=60,qualityT=0;
 function loop(now){
@@ -1798,8 +1956,9 @@ function loopBody(now){
       d.open=lerp(d.open,near?1:0,1-Math.pow(0.001,dt));
       d.pivot.rotation.y=d.baseRy+d.open*1.85;
     }
-    /* fizyka rekwizytów */
-    for(const p of props){
+    /* fizyka rekwizytów: Rapier albo fallback sim-core */
+    if(physReady)stepPhysics(dt);
+    else for(const p of props){
       stepProp(p,dt,groundY(p.x,p.z));
       const tmp={x:p.x,z:p.z,r:p.r,vx:p.vx,vz:p.vz};
       collideAll(tmp,colliders);p.x=tmp.x;p.z=tmp.z;p.vx=tmp.vx;p.vz=tmp.vz;
@@ -1831,7 +1990,11 @@ function loopBody(now){
       if(fpsEMA<27&&quality>0.55){
         quality-=0.22;
         renderer.setPixelRatio(Math.min(devicePixelRatio,2)*quality);
+        if(composer)composer.setPixelRatio(Math.min(devicePixelRatio,2)*quality);
         if(quality<0.8)sun.castShadow=false;
+        /* postprocessing: najpierw GTAO off, potem cały composer off */
+        if(postLevel===2&&gtaoPass){gtaoPass.enabled=false;postLevel=1;}
+        else if(postLevel===1){postLevel=0;}
       }
     }
   }else{
@@ -1844,7 +2007,7 @@ function loopBody(now){
     for(const who of Object.keys(npcs))if(npcs[who].root.visible)animateChar(npcs[who],dt,t);
     updateParticles(dt);updateWeather(dt);
   }
-  renderer.render(scene,camera);
+  renderFrame();
 }
 
 /* ---------- API dla game.js / phone.js ---------- */
@@ -1889,7 +2052,7 @@ Object.assign(window.G3D,{
   goTo(x,z,cb){mode="auto";autoTarget={x,z,cb};},
   playerPos(){return {x:player.body.x,z:player.body.z,heading:player.heading};},
   snapshot(){
-    renderer.render(scene,camera);
+    renderFrame();
     return renderer.domElement.toDataURL("image/jpeg",0.85);
   },
   burstAtPlayer(color,count){burst(player.body.x,1.6,player.body.z,color||0xff8fab,count||14);},

@@ -145,3 +145,15 @@ Artii i mieście; przy błędzie wczytania zostają bryły zapasowe, kolizje
 i interakcje bez zmian. Środowisko PBR (PMREM) z nieba Poly Haven CC0 daje
 realistyczne odbicia, natężenie podąża za porą dnia; niebo shaderowe z chmurami
 zostaje dla cyklu dzień/noc i pogody.
+
+## v8.0 — fizyka Rapier + postprocessing
+
+Prawdziwy silnik fizyki **Rapier** (Dimforge, Apache-2.0, `lib/rapier.js`,
+licencja `lib/RAPIER-LICENSE`): grawitacja, statyczne collidery z listy AABB
+świata, dynamiczne rekwizyty (pudła, piłki, kubek — tarcie i restytucja)
+oraz kinematic character controller Nadii (kapsuła, autostep, slope,
+popychanie dynamicznych ciał). Przy błędzie ładowania gra wraca do fizyki
+sim-core. Postprocessing **Three.js examples/jsm** (MIT, `lib/postprocessing/`,
+`lib/shaders/`, licencja `lib/THREE-LICENSE`): GTAO, delikatny bloom i SMAA,
+z auto-jakością wyłączającą efekty przy niskim FPS i fallbackiem do zwykłego
+renderu.
