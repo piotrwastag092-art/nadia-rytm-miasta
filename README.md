@@ -157,3 +157,24 @@ sim-core. Postprocessing **Three.js examples/jsm** (MIT, `lib/postprocessing/`,
 `lib/shaders/`, licencja `lib/THREE-LICENSE`): GTAO, delikatny bloom i SMAA,
 z auto-jakością wyłączającą efekty przy niskim FPS i fallbackiem do zwykłego
 renderu.
+
+## v8.1 — tryby gry, ustawienia jakości, testy
+
+Pierwszy etap rozbudowy w stronę otwartego świata z FREEPLAY
+(dokumentacja: `docs/STATE-OF-GAME.md`, plan: `docs/ROADMAP.md`;
+praca na gałęzi `development`, kopia v8.0: `backup-v8.0-2026-12-29`):
+
+- **Tryby na ekranie startowym**: fabuła (pokaz dnia 7, czynsz, potrzeby
+  jak dotąd), **FREEPLAY** (słabsza presja potrzeb i czasu, brak czynszu,
+  pokaz dobrowolny, tańsze podróże) i **eksploracja** (potrzeby nie
+  spadają poniżej 35, czas płynie wolno, podróże za darmo, brak deadline'u).
+  Tryb zapisuje się w stanie gry i można go zmienić w ustawieniach telefonu.
+- **Jakość grafiki Auto/Niska/Średnia/Wysoka/Ultra** (ekran startowy
+  i ustawienia telefonu): rozdzielczość renderu (pixelRatio), cienie
+  i ich rozdzielczość, postprocessing GTAO/bloom/SMAA. Auto dopasowuje się
+  do urządzenia i obniża jakość przy niskim FPS; wybór ręczny jest zapisywany
+  niezależnie od zapisu gry (`nadia-settings-v1`).
+- **Testy**: odtworzone `tests/smoke.mjs` (`node tests/smoke.mjs`) — fizyka
+  `sim-core`, integralność ścieżek zasobów, konfiguracja trybów i jakości.
+- Poprawki: pokaz dostępny także po dniu 7 (koniec soft-locka fabuły),
+  przerwanie gry rytmicznej nie zalicza pokazu, walidacja wczytywanego zapisu.
