@@ -3,175 +3,85 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>Nadia: Rytm Miasta</title>
-<meta name="description" content="Nadia: Rytm Miasta v3 — symulator życia tancerki z Warszawy: duży wolny świat, makijaż, praca w Artii, przyjaciółki, telefon, mieszkanie i kariera.">
+<title>Nadia: Rytm Miasta — symulator życia</title>
+<meta name="description" content="Fotorealistyczny symulator życia Nadii — instruktorki hip-hopu z Artii w Warszawie.">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-
-<!-- ===== EKRAN STARTOWY ===== -->
-<div id="startScreen">
-  <div class="start-card">
-    <div class="start-notes">♪ ♫ ♪</div>
-    <h1>Nadia<span>: Rytm Miasta</span></h1>
-    <p class="tagline">Symulator życia tancerki z Warszawy: duży wolny świat, potrzeby i rutyna dnia, makijaż, praca i kariera w szkole tańca <b>Artia</b>, przyjaciółki, Piotrek, telefon, mieszkanie z kotem i wielki pokaz za 7 dni.</p>
-    <div class="controls-box">
-      <h2>Sterowanie</h2>
-      <ul>
-        <li><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> / <kbd>←</kbd><kbd>↑</kbd><kbd>↓</kbd><kbd>→</kbd> — chodzenie</li>
-        <li><kbd>E</kbd> — interakcja (wejście, rozmowa, akcja)</li>
-        <li><kbd>Shift</kbd> — bieg</li>
-        <li>Na telefonie: przyciski na ekranie</li>
-        <li>Na zajęciach: <kbd>←</kbd><kbd>↓</kbd><kbd>↑</kbd><kbd>→</kbd> albo <kbd>D</kbd><kbd>F</kbd><kbd>J</kbd><kbd>K</kbd> w rytm muzyki</li>
-        <li><kbd>P</kbd> — telefon · <kbd>M</kbd> — minimapa · <kbd>H</kbd> — pomoc</li>
-      </ul>
-    </div>
-    <button id="startBtn" class="big-btn">▶ &nbsp;Zagraj</button>
-    <button id="continueBtn" class="big-btn secondary" hidden>Kontynuuj zapis</button>
-    <p class="tiny">Postęp zapisuje się automatycznie w przeglądarce.</p>
+<div id="app">
+  <div id="scene">
+    <img id="bg" alt="">
+    <div id="tint"></div>
+    <div id="weatherFx"></div>
+    <img id="charImg" alt="">
+    <img id="charImg2" alt="" class="hidden">
+    <div id="vignette"></div>
   </div>
-</div>
 
-<!-- ===== GRA ===== -->
-<div id="gameWrap" hidden>
-  <canvas id="game"></canvas>
-
-  <!-- HUD -->
-  <div id="hud">
+  <header id="hud" class="hidden">
     <div class="hud-left">
-      <div class="hud-pill" id="hudClock">🕐 09:00 · Dzień 1</div>
-      <div class="hud-pill" id="hudMoney">💰 120 zł</div>
-      <div class="hud-pill" id="hudLevel">⭐ Poz. 1</div>
-      <div class="hud-pill" id="hudWeather">☀️</div>
-      <div class="hud-pill energy-pill">
-        <span>⚡</span>
-        <div class="energy-bar"><div id="energyFill"></div></div>
-      </div>
+      <div id="hudDay">dzień 1</div>
+      <div id="hudClock">08:00</div>
+      <div id="hudWeather">☀️</div>
+    </div>
+    <div class="hud-mid">
+      <div id="hudLoc">mieszkanie</div>
+      <div id="hudShow"></div>
     </div>
     <div class="hud-right">
-      <button class="hud-btn" id="questsBtn" title="Zadania">📋 Zadania</button>
-      <button class="hud-btn" id="phoneBtn" title="Telefon (P)">📱 Telefon</button>
-      <button class="hud-btn" id="lookBtn" title="Wygląd Nadii">💄 Wygląd</button>
-      <button class="hud-btn" id="soundBtn" title="Dźwięk wł./wył.">🔊</button>
-      <button class="hud-btn" id="helpBtn" title="Pomoc (H)">❓</button>
-      <button class="hud-btn" id="saveBtn" title="Zapisz grę">💾</button>
+      <div id="hudMoney">💰 350 zł</div>
+      <button id="btnPhone" title="telefon">📱</button>
+      <button id="btnMap" title="mapa">🗺️</button>
+      <button id="btnSound" title="dźwięk">🔊</button>
+      <button id="btnHelp" title="pomoc">?</button>
+    </div>
+  </header>
+
+  <aside id="needs" class="hidden"></aside>
+
+  <section id="dialog" class="hidden">
+    <div id="dlgName">nadia</div>
+    <p id="dlgText"></p>
+    <div id="dlgChoices"></div>
+    <button id="dlgNext">dalej ▸</button>
+  </section>
+
+  <nav id="actions" class="hidden"></nav>
+  <div id="toast" class="hidden"></div>
+
+  <div id="modalWrap" class="hidden">
+    <div id="modal">
+      <button id="modalClose">✕</button>
+      <h2 id="modalTitle"></h2>
+      <div id="modalBody"></div>
     </div>
   </div>
 
-  <div id="questTracker"></div>
-  <div id="needsBox"></div>
-  <canvas id="minimap" width="220" height="150"></canvas>
-  <div id="districtLabel"></div>
-  <div id="prompt" hidden></div>
-  <div id="toast" hidden></div>
-
-  <!-- Panel zadań -->
-  <div id="questPanel" class="panel" hidden>
-    <div class="panel-head"><h2>📋 Zadania</h2><button class="close-btn" data-close="questPanel">✕</button></div>
-    <div id="questList"></div>
-    <p class="tiny">Zadania odnawiają się każdego dnia. To free play — rób je w dowolnej kolejności albo po prostu spaceruj po mieście.</p>
-  </div>
-
-  <!-- Dialog -->
-  <div id="dialogBox" hidden>
-    <canvas id="dialogPortrait" width="150" height="180"></canvas>
-    <div class="dialog-main">
-      <div id="dialogName"></div>
-      <div id="dialogText"></div>
-      <div id="dialogChoices"></div>
-      <button id="dialogNext" class="big-btn small">Dalej ▸</button>
+  <div id="rhythm" class="hidden">
+    <div id="rHead">
+      <span id="rTitle">zajęcia</span>
+      <span id="rScore">0</span>
+      <span id="rCombo"></span>
+      <button id="rQuit">✕</button>
     </div>
+    <canvas id="rCanvas" width="420" height="560"></canvas>
+    <div id="rKeys"><span>D</span><span>F</span><span>J</span><span>K</span></div>
+    <p class="rHint">strzałki / DFJK / dotykaj torów</p>
   </div>
 
-  <!-- Studio makijażu / personalizacja -->
-  <div id="makeupPanel" class="panel wide" hidden>
-    <div class="panel-head"><h2>💄 Studio makijażu Nadii</h2><button class="close-btn" data-close="makeupPanel">✕</button></div>
-    <div class="makeup-layout">
-      <div class="makeup-preview">
-        <canvas id="previewCanvas" width="300" height="420"></canvas>
-        <div class="preview-actions">
-          <button id="randomLookBtn" class="big-btn small secondary">🎲 Losuj look</button>
-          <button id="resetLookBtn" class="big-btn small secondary">↺ Reset</button>
-        </div>
-        <p class="tiny" id="lookScore"></p>
-        <div class="preview-actions">
-          <button id="saveLookBtn" class="big-btn small secondary">💾 Zapisz look</button>
-          <button id="presetLookBtn" class="big-btn small secondary">📸 Looki ze zdjęć</button>
-        </div>
-        <div id="savedLooks"></div>
-      </div>
-      <div class="makeup-options" id="makeupOptions"></div>
+  <div id="start">
+    <img id="startBg" src="assets/scene-nadia-piotrek.webp" alt="">
+    <div id="startShade"></div>
+    <div id="startBox">
+      <h1>nadia</h1>
+      <p class="sub">rytm miasta — symulator życia</p>
+      <p class="desc">ej. to ja, nadia. uczę dzieciaki hip-hopu w artii, mieszkam w warszawie i za 7 dni mam wielki pokaz. pomożesz mi ogarnąć życie, czy znowu wszystko na ostatnią chwilę?</p>
+      <button id="btnNew" class="big">▶ nowa gra</button>
+      <button id="btnContinue" class="big ghost hidden">↻ kontynuuj zapis</button>
+      <p class="tiny">mysz / dotyk / klawiatura · zapisuje się samo</p>
     </div>
-    <button id="applyLookBtn" class="big-btn">✨ Gotowe — wychodzę w miasto!</button>
-  </div>
-
-  <!-- Sklep kosmetyczny -->
-  <div id="shopPanel" class="panel" hidden>
-    <div class="panel-head"><h2>🛍️ Sklep kosmetyczny „Blask”</h2><button class="close-btn" data-close="shopPanel">✕</button></div>
-    <p id="shopMoney"></p>
-    <div id="shopList"></div>
-    <p class="tiny">Kupione kosmetyki odblokowują nowe kolory i dodatki w studiu makijażu.</p>
-  </div>
-
-  <!-- Kawiarnia / dom: proste akcje -->
-  <div id="actionPanel" class="panel" hidden>
-    <div class="panel-head"><h2 id="actionTitle"></h2><button class="close-btn" data-close="actionPanel">✕</button></div>
-    <p id="actionText"></p>
-    <div id="actionButtons"></div>
-  </div>
-
-  <!-- Telefon -->
-  <div id="phonePanel" class="panel" hidden>
-    <div class="panel-head"><h2>📱 Telefon Nadii</h2><button class="close-btn" data-close="phonePanel">✕</button></div>
-    <div class="phone-tabs">
-      <button data-tab="msgs" class="chip selected">💬 Wiadomości</button>
-      <button data-tab="social" class="chip">📸 Social</button>
-      <button data-tab="calendar" class="chip">🗓️ Kalendarz</button>
-      <button data-tab="bank" class="chip">🏦 Bank</button>
-      <button data-tab="stats" class="chip">🏆 Statystyki</button>
-    </div>
-    <div id="phoneContent"></div>
-  </div>
-
-  <!-- Pomoc -->
-  <div id="helpPanel" class="panel" hidden>
-    <div class="panel-head"><h2>❓ Jak grać — symulator życia Nadii</h2><button class="close-btn" data-close="helpPanel">✕</button></div>
-    <div id="helpContent"></div>
-  </div>
-
-  <!-- Mini-gra makijażu na czas -->
-  <div id="clientPanel" class="panel wide" hidden>
-    <div class="panel-head"><h2>💄 Klientka na makijaż</h2><button class="close-btn" data-close="clientPanel">✕</button></div>
-    <div id="clientContent"></div>
-  </div>
-
-  <!-- Mini-gra rytmiczna: zajęcia w Artii -->
-  <div id="rhythmPanel" hidden>
-    <div class="rhythm-head">
-      <h2 id="rhythmTitle">🎧 Zajęcia hip-hop w Artii</h2>
-      <div id="rhythmStats">Punkty: 0 · Combo: 0</div>
-    </div>
-    <p id="rhythmKids">Dzieci czekają na rozgrzewkę…</p>
-    <canvas id="rhythmCanvas" width="440" height="520"></canvas>
-    <div id="rhythmJudge"></div>
-    <div class="rhythm-touch">
-      <button data-lane="0">←</button><button data-lane="1">↓</button><button data-lane="2">↑</button><button data-lane="3">→</button>
-    </div>
-    <button id="rhythmQuit" class="big-btn small secondary">Zakończ zajęcia wcześniej</button>
-  </div>
-
-  <!-- Sterowanie dotykowe -->
-  <div id="touchControls">
-    <div class="dpad">
-      <button data-dir="up" class="d-up">▲</button>
-      <button data-dir="left" class="d-left">◀</button>
-      <button data-dir="down" class="d-down">▼</button>
-      <button data-dir="right" class="d-right">▶</button>
-    </div>
-    <button id="touchInteract">E</button>
   </div>
 </div>
-
 <script src="game.js"></script>
 </body>
 </html>
