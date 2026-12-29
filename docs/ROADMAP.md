@@ -10,19 +10,19 @@ praca na gałęzi `development`, kopia `backup-v8.0-2026-12-29`;
 zasoby CC0/preferowane z dokumentacją licencji; GitHub Pages bez backendu;
 test przed publikacją.
 
-## Etap 1 — audyt, zabezpieczenie, fundamenty rozgrywki (w realizacji)
+## Etap 1 — audyt, zabezpieczenie, fundamenty rozgrywki (ukończony 2026-12-29, v8.1, PR #1)
 
 - [x] Audyt repozytorium i dokumentacja stanu (`docs/STATE-OF-GAME.md`).
 - [x] Gałęzie `backup-v8.0-2026-12-29` i `development`.
-- [ ] Testy `tests/smoke.mjs`: fizyka `sim-core`, integralność ścieżek
+- [x] Testy `tests/smoke.mjs`: fizyka `sim-core`, integralność ścieżek
       zasobów, tryby gry i ustawienia (uruchamiane w Node).
-- [ ] Tryby na ekranie startowym: **Fabuła / FREEPLAY / Eksploracja** —
+- [x] Tryby na ekranie startowym: **Fabuła / FREEPLAY / Eksploracja** —
       realny wpływ na presję potrzeb, tempo czasu, deadline pokazu, czynsz
       i koszty podróży; zapis w stanie gry, fabuła bez zmian w trybie Fabuła.
-- [ ] Ustawienia jakości **Auto / Niska / Średnia / Wysoka / Ultra** —
+- [x] Ustawienia jakości **Auto / Niska / Średnia / Wysoka / Ultra** —
       pixelRatio, cienie, postprocessing (GTAO/bloom/SMAA), zapis ustawień
       niezależny od zapisu gry, auto-detekcja urządzenia.
-- [ ] Naprawa soft-locka pokazu (przycisk po dniu 7, przerwanie ≠ ukończenie).
+- [x] Naprawa soft-locka pokazu (przycisk po dniu 7, przerwanie ≠ ukończenie).
 
 ## Etap 2 — architektura i wydajność
 
