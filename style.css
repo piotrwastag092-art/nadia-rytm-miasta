@@ -1,0 +1,144 @@
+:root{
+  --pink:#ff4fa3; --pink-dark:#d81b74; --violet:#7b2ff7; --violet-dark:#4a148c;
+  --bg:#1b1030; --card:#2a1a47; --card2:#37215e; --text:#fff5fa; --muted:#cdb8e8;
+  --gold:#ffd166; --mint:#5eead4;
+}
+*{box-sizing:border-box; -webkit-tap-highlight-color:transparent}
+html,body{margin:0;padding:0;height:100%;overflow:hidden;background:var(--bg);color:var(--text);
+  font-family:"Segoe UI",system-ui,-apple-system,Roboto,"Helvetica Neue",Arial,sans-serif}
+button{font-family:inherit;cursor:pointer}
+kbd{background:#17102b;border:1px solid #5b4390;border-bottom-width:3px;border-radius:6px;
+  padding:1px 7px;font-size:.85em;font-family:inherit}
+.tiny{color:var(--muted);font-size:.82rem}
+
+/* ---------- ekran startowy ---------- */
+#startScreen{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;
+  background:
+    radial-gradient(900px 500px at 15% 0%, rgba(255,79,163,.35), transparent 60%),
+    radial-gradient(900px 600px at 90% 100%, rgba(123,47,247,.4), transparent 60%),
+    linear-gradient(160deg,#241243,#150b2a);
+  padding:16px;overflow:auto}
+.start-card{max-width:560px;width:100%;background:rgba(42,26,71,.85);border:1px solid #5b4390;
+  border-radius:24px;padding:28px 30px;text-align:center;box-shadow:0 24px 60px rgba(0,0,0,.5)}
+.start-notes{font-size:1.6rem;letter-spacing:.6em;color:var(--gold)}
+.start-card h1{margin:.1em 0;font-size:2.6rem;line-height:1.05;
+  background:linear-gradient(90deg,var(--pink),var(--gold));-webkit-background-clip:text;background-clip:text;color:transparent}
+.start-card h1 span{font-size:1.55rem}
+.tagline{color:var(--muted);line-height:1.55}
+.controls-box{background:rgba(23,16,43,.6);border-radius:16px;padding:12px 18px;text-align:left;margin:16px 0}
+.controls-box h2{margin:4px 0 8px;font-size:1rem;color:var(--gold)}
+.controls-box ul{margin:0;padding-left:18px;line-height:1.9;color:var(--muted)}
+.big-btn{display:block;width:100%;margin:10px 0;padding:14px 20px;border:none;border-radius:16px;
+  font-size:1.1rem;font-weight:700;color:#fff;background:linear-gradient(90deg,var(--pink),var(--violet));
+  box-shadow:0 8px 24px rgba(255,79,163,.35);transition:transform .08s}
+.big-btn:hover{transform:translateY(-1px)}
+.big-btn.secondary{background:var(--card2);box-shadow:none;border:1px solid #5b4390}
+.big-btn.small{width:auto;display:inline-block;padding:9px 16px;font-size:.95rem}
+
+/* ---------- gra / HUD ---------- */
+#gameWrap{position:fixed;inset:0}
+#game{position:absolute;inset:0;width:100%;height:100%;display:block;background:#79b473}
+#hud{position:absolute;top:0;left:0;right:0;display:flex;justify-content:space-between;
+  padding:10px;gap:8px;pointer-events:none;flex-wrap:wrap}
+.hud-left,.hud-right{display:flex;gap:8px;flex-wrap:wrap}
+.hud-pill{background:rgba(27,16,48,.85);border:1px solid #5b4390;border-radius:999px;
+  padding:7px 14px;font-weight:600;font-size:.92rem;display:flex;align-items:center;gap:8px}
+.energy-bar{width:90px;height:10px;background:#17102b;border-radius:99px;overflow:hidden}
+#energyFill{height:100%;width:100%;background:linear-gradient(90deg,var(--gold),var(--pink));transition:width .3s}
+.hud-btn{pointer-events:auto;background:rgba(27,16,48,.85);color:var(--text);border:1px solid #5b4390;
+  border-radius:999px;padding:7px 14px;font-weight:600;font-size:.92rem}
+.hud-btn:hover{background:var(--card2)}
+
+#questTracker{position:absolute;top:58px;left:10px;max-width:290px;background:rgba(27,16,48,.78);
+  border:1px solid #5b4390;border-radius:14px;padding:9px 13px;font-size:.88rem;line-height:1.5}
+#questTracker b{color:var(--gold)}
+#questTracker .done{color:var(--mint);text-decoration:line-through}
+
+#prompt{position:absolute;left:50%;bottom:110px;transform:translateX(-50%);
+  background:rgba(27,16,48,.92);border:1px solid var(--pink);border-radius:999px;
+  padding:9px 18px;font-weight:700;white-space:nowrap;box-shadow:0 8px 24px rgba(0,0,0,.4)}
+#toast{position:absolute;left:50%;top:110px;transform:translateX(-50%);max-width:92vw;text-align:center;
+  background:linear-gradient(90deg,var(--pink-dark),var(--violet));border-radius:16px;
+  padding:12px 20px;font-weight:700;box-shadow:0 12px 32px rgba(0,0,0,.45);z-index:40}
+
+/* ---------- panele ---------- */
+.panel{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:30;
+  width:min(520px,94vw);max-height:92vh;overflow:auto;background:var(--card);
+  border:1px solid #5b4390;border-radius:22px;padding:18px 20px;box-shadow:0 24px 60px rgba(0,0,0,.55)}
+.panel.wide{width:min(860px,96vw)}
+.panel-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+.panel-head h2{margin:0;font-size:1.25rem}
+.close-btn{background:var(--card2);color:var(--text);border:1px solid #5b4390;border-radius:10px;
+  width:34px;height:34px;font-size:1rem}
+.quest-row{display:flex;gap:10px;padding:9px 4px;border-bottom:1px solid #453069;line-height:1.45}
+.quest-row .q-state{font-size:1.1rem}
+.quest-row.done{color:var(--muted)}
+.quest-row .q-reward{color:var(--gold);font-size:.85rem}
+.shop-row{display:flex;justify-content:space-between;align-items:center;gap:10px;
+  padding:10px 4px;border-bottom:1px solid #453069}
+.shop-row button{background:linear-gradient(90deg,var(--pink),var(--violet));color:#fff;border:none;
+  border-radius:12px;padding:8px 14px;font-weight:700}
+.shop-row button:disabled{opacity:.45;cursor:default}
+#actionButtons button{margin:6px 0}
+
+/* ---------- makijaż ---------- */
+.makeup-layout{display:flex;gap:18px;flex-wrap:wrap}
+.makeup-preview{text-align:center}
+#previewCanvas{background:radial-gradient(240px 300px at 50% 35%,#4a2a7a,#241243);
+  border:1px solid #5b4390;border-radius:18px;max-width:100%;height:auto}
+.preview-actions{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+.makeup-options{flex:1;min-width:260px;max-height:62vh;overflow:auto;padding-right:4px}
+.opt-group{margin-bottom:14px}
+.opt-group h3{margin:0 0 7px;font-size:.95rem;color:var(--gold)}
+.swatches{display:flex;gap:7px;flex-wrap:wrap}
+.swatch{width:34px;height:34px;border-radius:50%;border:3px solid transparent;position:relative}
+.swatch.selected{border-color:#fff;box-shadow:0 0 0 2px var(--pink)}
+.swatch.locked{opacity:.35}
+.swatch.locked::after{content:"🔒";position:absolute;inset:0;display:flex;align-items:center;
+  justify-content:center;font-size:.7rem}
+.chips{display:flex;gap:7px;flex-wrap:wrap}
+.chip{background:var(--card2);color:var(--text);border:1px solid #5b4390;border-radius:999px;
+  padding:7px 13px;font-weight:600;font-size:.9rem}
+.chip.selected{background:linear-gradient(90deg,var(--pink),var(--violet));border-color:transparent}
+.chip.locked{opacity:.4}
+input[type=range]{width:170px;accent-color:var(--pink)}
+
+/* ---------- dialog ---------- */
+#dialogBox{position:absolute;left:50%;bottom:18px;transform:translateX(-50%);z-index:35;
+  width:min(620px,94vw);background:rgba(27,16,48,.95);border:1px solid var(--pink);
+  border-radius:20px;padding:16px 20px;box-shadow:0 18px 44px rgba(0,0,0,.5)}
+#dialogName{font-weight:800;color:var(--gold);margin-bottom:5px}
+#dialogText{line-height:1.55;min-height:3em}
+#dialogNext{float:right;margin:6px 0 0}
+
+/* ---------- rytm ---------- */
+#rhythmPanel{position:absolute;inset:0;z-index:45;display:flex;flex-direction:column;align-items:center;
+  background:radial-gradient(800px 500px at 50% 0%,rgba(255,79,163,.3),transparent 60%),
+  linear-gradient(170deg,#2a1450,#150b2a);padding:14px;overflow:auto}
+#rhythmPanel[hidden]{display:none}
+.rhythm-head{text-align:center}
+.rhythm-head h2{margin:2px 0}
+#rhythmStats{color:var(--gold);font-weight:700}
+#rhythmKids{color:var(--muted);margin:6px 0;min-height:1.4em;text-align:center}
+#rhythmCanvas{background:rgba(15,8,32,.85);border:1px solid #5b4390;border-radius:18px;
+  max-width:94vw;height:auto}
+#rhythmJudge{height:1.6em;font-size:1.3rem;font-weight:900;color:var(--gold);text-shadow:0 2px 12px rgba(255,79,163,.7)}
+.rhythm-touch{display:none;gap:10px;margin:4px 0 10px}
+.rhythm-touch button{width:64px;height:52px;font-size:1.3rem;border-radius:14px;border:1px solid #5b4390;
+  background:var(--card2);color:var(--text)}
+@media (pointer:coarse){.rhythm-touch{display:flex}}
+
+/* ---------- dotyk ---------- */
+#touchControls{display:none}
+@media (pointer:coarse){
+  #touchControls{display:block}
+  .dpad{position:absolute;left:14px;bottom:14px;width:150px;height:150px;z-index:20}
+  .dpad button{position:absolute;width:50px;height:50px;border-radius:14px;border:1px solid #5b4390;
+    background:rgba(27,16,48,.8);color:var(--text);font-size:1.05rem}
+  .d-up{left:50px;top:0}.d-left{left:0;top:50px}.d-down{left:50px;top:100px}.d-right{left:100px;top:50px}
+  #touchInteract{position:absolute;right:18px;bottom:34px;width:70px;height:70px;border-radius:50%;
+    border:none;background:linear-gradient(135deg,var(--pink),var(--violet));color:#fff;
+    font-size:1.4rem;font-weight:900;z-index:20;box-shadow:0 10px 26px rgba(255,79,163,.45)}
+  #prompt{bottom:190px}
+  #questTracker{display:none}
+}

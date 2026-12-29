@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Nadia: Rytm Miasta</title>
+<meta name="description" content="Nadia: Rytm Miasta — free-roam gra o tancerce i instruktorce hip-hopu z Warszawy. Makijaż, zajęcia w szkole tańca Artia i wolny świat.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<!-- ===== EKRAN STARTOWY ===== -->
+<div id="startScreen">
+  <div class="start-card">
+    <div class="start-notes">♪ ♫ ♪</div>
+    <h1>Nadia<span>: Rytm Miasta</span></h1>
+    <p class="tagline">Wolny świat tancerki z Warszawy. Zrób makijaż, poprowadź zajęcia hip-hopu dla dzieci w szkole tańca <b>Artia</b>, zarabiaj, kupuj kosmetyki i spotykaj znajomych — w swoim tempie, bez pośpiechu.</p>
+    <div class="controls-box">
+      <h2>Sterowanie</h2>
+      <ul>
+        <li><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> / <kbd>←</kbd><kbd>↑</kbd><kbd>↓</kbd><kbd>→</kbd> — chodzenie</li>
+        <li><kbd>E</kbd> — interakcja (wejście, rozmowa, akcja)</li>
+        <li><kbd>Shift</kbd> — bieg</li>
+        <li>Na telefonie: przyciski na ekranie</li>
+        <li>Na zajęciach: <kbd>←</kbd><kbd>↓</kbd><kbd>↑</kbd><kbd>→</kbd> albo <kbd>D</kbd><kbd>F</kbd><kbd>J</kbd><kbd>K</kbd> w rytm muzyki</li>
+      </ul>
+    </div>
+    <button id="startBtn" class="big-btn">▶ &nbsp;Zagraj</button>
+    <button id="continueBtn" class="big-btn secondary" hidden>Kontynuuj zapis</button>
+    <p class="tiny">Postęp zapisuje się automatycznie w przeglądarce.</p>
+  </div>
+</div>
+
+<!-- ===== GRA ===== -->
+<div id="gameWrap" hidden>
+  <canvas id="game"></canvas>
+
+  <!-- HUD -->
+  <div id="hud">
+    <div class="hud-left">
+      <div class="hud-pill" id="hudClock">🕐 09:00 · Dzień 1</div>
+      <div class="hud-pill" id="hudMoney">💰 120 zł</div>
+      <div class="hud-pill energy-pill">
+        <span>⚡</span>
+        <div class="energy-bar"><div id="energyFill"></div></div>
+      </div>
+    </div>
+    <div class="hud-right">
+      <button class="hud-btn" id="questsBtn" title="Zadania">📋 Zadania</button>
+      <button class="hud-btn" id="lookBtn" title="Wygląd Nadii">💄 Wygląd</button>
+      <button class="hud-btn" id="saveBtn" title="Zapisz grę">💾</button>
+    </div>
+  </div>
+
+  <div id="questTracker"></div>
+  <div id="prompt" hidden></div>
+  <div id="toast" hidden></div>
+
+  <!-- Panel zadań -->
+  <div id="questPanel" class="panel" hidden>
+    <div class="panel-head"><h2>📋 Zadania</h2><button class="close-btn" data-close="questPanel">✕</button></div>
+    <div id="questList"></div>
+    <p class="tiny">Zadania odnawiają się każdego dnia. To free play — rób je w dowolnej kolejności albo po prostu spaceruj po mieście.</p>
+  </div>
+
+  <!-- Dialog -->
+  <div id="dialogBox" hidden>
+    <div id="dialogName"></div>
+    <div id="dialogText"></div>
+    <button id="dialogNext" class="big-btn small">Dalej ▸</button>
+  </div>
+
+  <!-- Studio makijażu / personalizacja -->
+  <div id="makeupPanel" class="panel wide" hidden>
+    <div class="panel-head"><h2>💄 Studio makijażu Nadii</h2><button class="close-btn" data-close="makeupPanel">✕</button></div>
+    <div class="makeup-layout">
+      <div class="makeup-preview">
+        <canvas id="previewCanvas" width="300" height="420"></canvas>
+        <div class="preview-actions">
+          <button id="randomLookBtn" class="big-btn small secondary">🎲 Losuj look</button>
+          <button id="resetLookBtn" class="big-btn small secondary">↺ Reset</button>
+        </div>
+        <p class="tiny" id="lookScore"></p>
+      </div>
+      <div class="makeup-options" id="makeupOptions"></div>
+    </div>
+    <button id="applyLookBtn" class="big-btn">✨ Gotowe — wychodzę w miasto!</button>
+  </div>
+
+  <!-- Sklep kosmetyczny -->
+  <div id="shopPanel" class="panel" hidden>
+    <div class="panel-head"><h2>🛍️ Sklep kosmetyczny „Blask”</h2><button class="close-btn" data-close="shopPanel">✕</button></div>
+    <p id="shopMoney"></p>
+    <div id="shopList"></div>
+    <p class="tiny">Kupione kosmetyki odblokowują nowe kolory i dodatki w studiu makijażu.</p>
+  </div>
+
+  <!-- Kawiarnia / dom: proste akcje -->
+  <div id="actionPanel" class="panel" hidden>
+    <div class="panel-head"><h2 id="actionTitle"></h2><button class="close-btn" data-close="actionPanel">✕</button></div>
+    <p id="actionText"></p>
+    <div id="actionButtons"></div>
+  </div>
+
+  <!-- Mini-gra rytmiczna: zajęcia w Artii -->
+  <div id="rhythmPanel" hidden>
+    <div class="rhythm-head">
+      <h2>🎧 Zajęcia hip-hop w Artii</h2>
+      <div id="rhythmStats">Punkty: 0 · Combo: 0</div>
+    </div>
+    <p id="rhythmKids">Dzieci czekają na rozgrzewkę…</p>
+    <canvas id="rhythmCanvas" width="440" height="520"></canvas>
+    <div id="rhythmJudge"></div>
+    <div class="rhythm-touch">
+      <button data-lane="0">←</button><button data-lane="1">↓</button><button data-lane="2">↑</button><button data-lane="3">→</button>
+    </div>
+    <button id="rhythmQuit" class="big-btn small secondary">Zakończ zajęcia wcześniej</button>
+  </div>
+
+  <!-- Sterowanie dotykowe -->
+  <div id="touchControls">
+    <div class="dpad">
+      <button data-dir="up" class="d-up">▲</button>
+      <button data-dir="left" class="d-left">◀</button>
+      <button data-dir="down" class="d-down">▼</button>
+      <button data-dir="right" class="d-right">▶</button>
+    </div>
+    <button id="touchInteract">E</button>
+  </div>
+</div>
+
+<script src="game.js"></script>
+</body>
+</html>
