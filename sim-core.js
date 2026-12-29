@@ -119,19 +119,21 @@ export function messCount(cleanliness,total=12){
    top/bottom/shoes: kolory; sleeves: 'skin'|'top'|'jacket'; skirt: długość spódnicy/sukienki (0=brak);
    jacket: kolor narzuty lub null; hood: kaptur; coat: długi płaszcz; print: napis na torsie. */
 export const OUTFIT3D={
-  "09":   {top:0x14532d,bottom:0x17181c,shoes:0xf2f2f2,sleeves:"skin",skirt:0,jacket:null,print:"09",wide:true},
-  pink:   {top:0xf2a7c3,bottom:0x9db8d6,shoes:0x1c1c20,sleeves:"skin",skirt:0,jacket:null,wide:true},
-  white:  {top:0xf6f4ef,bottom:0x1d1d22,shoes:0xffffff,sleeves:"skin",skirt:0,jacket:null,wide:true},
+  /* domyślna stylizacja ze zdjęcia: ciemnozielony halter „09” z białym
+     wykończeniem, czarne szerokie spodnie, białe sneakersy */
+  "09":   {top:0x0d3b2e,bottom:0x141418,shoes:0xf2f2f2,sleeves:"skin",skirt:0,jacket:null,print:"09",wide:true,crop:true,halter:true},
+  pink:   {top:0xe8a0b8,bottom:0x9db8d6,shoes:0x1c1c20,sleeves:"skin",skirt:0,jacket:null,wide:true,crop:true},
+  white:  {top:0xf6f4ef,bottom:0x1d1d22,shoes:0xffffff,sleeves:"skin",skirt:0,jacket:null,wide:true,crop:true},
   camo:   {top:0x151517,bottom:0x4a5a3a,shoes:0x1c1c20,sleeves:"top",skirt:0,jacket:null,camo:true,wide:true},
   paris:  {top:0xf3ead8,bottom:0x2c2f3a,shoes:0xffffff,sleeves:"jacket",skirt:0,jacket:0xe8dcc4,wide:false},
   hoodie: {top:0xb8b0a4,bottom:0x3a3f35,shoes:0xffffff,sleeves:"top",skirt:0,jacket:null,hood:true,wide:true},
-  denim:  {top:0x14532d,bottom:0x33506e,shoes:0xffffff,sleeves:"jacket",skirt:0,jacket:0x4a6d94,print:"09",wide:false},
-  sport:  {top:0x22242c,bottom:0x22242c,shoes:0xff5a7a,sleeves:"skin",skirt:0,jacket:null,stripe:0xff5a7a,wide:false},
+  denim:  {top:0x0d3b2e,bottom:0x33506e,shoes:0xffffff,sleeves:"jacket",skirt:0,jacket:0x4a6d94,print:"09",wide:false,crop:true,halter:true},
+  sport:  {top:0x22242c,bottom:0x22242c,shoes:0xf2f2f2,sleeves:"skin",skirt:0,jacket:null,wide:false,crop:true},
   home:   {top:0xd9c6e8,bottom:0xf0e6f5,shoes:0xf6c9d4,sleeves:"top",skirt:0,jacket:null,wide:true},
   coat:   {top:0x2a2320,bottom:0x1d1d22,shoes:0x3a2a1e,sleeves:"jacket",skirt:0,jacket:0xcbb59a,coat:true,wide:false},
-  red:    {top:0xb3122e,bottom:0xb3122e,shoes:0x1c1c20,sleeves:"skin",skirt:0.55,jacket:null,wide:false},
-  dress:  {top:0x101014,bottom:0x101014,shoes:0xd4af37,sleeves:"skin",skirt:0.5,jacket:null,wide:false},
-  stage:  {top:0x7a2ea0,bottom:0x2a1a3e,shoes:0xf2f2f2,sleeves:"skin",skirt:0.35,jacket:null,sequin:true,wide:true},
+  red:    {top:0xa81224,bottom:0xa81224,shoes:0x1c1c20,sleeves:"skin",skirt:0.55,jacket:null,wide:false},
+  dress:  {top:0x101014,bottom:0x101014,shoes:0x1c1c20,sleeves:"skin",skirt:0.5,jacket:null,wide:false},
+  stage:  {top:0x4a2a5e,bottom:0x241a30,shoes:0xf2f2f2,sleeves:"skin",skirt:0.35,jacket:null,sequin:true,wide:true,crop:true},
 };
 
 /* Wysokość podłoża: most nad Wisłą (łuk) i scena teatru, reszta płaska.

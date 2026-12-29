@@ -22,6 +22,7 @@ function phoneState(){
   p.posts=p.posts||[];p.gallery=p.gallery||[];p.snaps=p.snaps||[];
   p.notifs=p.notifs||[];p.streaks=p.streaks||{};p.liked=p.liked||{};
   p.dmExtra=p.dmExtra||{};p.searches=p.searches||[];
+  p.dmMemory=p.dmMemory||{};p.calendarEvents=p.calendarEvents||[];
   if(p.battery==null)p.battery=87;
   if(p.zappsy==null)p.zappsy=1658;
   return p;
@@ -211,9 +212,11 @@ const NOTIF_POOL=[
   ()=>pushNotif("snapchat","Snapchat",pick([
     "piotrek wysłał ci snapa 👻","basia wysłała ci snapa",
     "julia zrobiła zrzut ekranu twojego snapa 👀","oliwia: streak nie może umrzeć! 🔥"]),"snapchat"),
-  ()=>pushNotif("messages",pick(["piotrek","basia","julia","oliwia"]),pick([
-    "ej, żyjesz?","kawa po zajęciach?","nie zapomnij o próbie!!",
-    "widziałam twoją relację, sztos","jak tam dzieciaki?"]),"messages"),
+  ()=>{const who=pick(["piotrek","basia","julia","oliwia","maja"]);
+    const msg=window.ChatEngine?ChatEngine.initiative(who):"ej, żyjesz?";
+    const p=phoneState();p.dmExtra[who]=p.dmExtra[who]||[];
+    p.dmExtra[who].push([who,msg,{t:fmtClock()}]);N().save();
+    pushNotif("messages",who,msg,"messages");},
   ()=>pushNotif("zappka","Żappka","masz "+phoneState().zappsy+
     " żappsów — kawa za żappsy czeka ☕","zappka"),
   ()=>pushNotif("bank","Bank",pick([
@@ -484,32 +487,69 @@ function lastDM(who){
   if(extra.length)return extra[extra.length-1][1];
   const seed=DM_SEED[who];return seed[seed.length-1];
 }
+const dmTyping={};
 function screenDM(who){
   const extra=phoneState().dmExtra[who]||[];
   const msgs=DM_SEED[who].map(m=>[who,m]).concat(extra);
+  const lastMine=[...msgs].reverse().find(m=>m[0]==="nadia");
   return `<div class="appScreen">
     ${appHeader(PEOPLE[who].handle,"instagram")}
     <div class="appBody chatBody" id="chatBody">
-      ${msgs.map(([from,text])=>`<div class="chatMsg ${from==="nadia"?"me":""}">${esc(text)}</div>`).join("")}
+      ${msgs.map(([from,text,meta])=>`<div class="chatMsg ${from==="nadia"?"me":""}">${esc(text)}${
+        meta&&meta.reaction?`<span class="chatReaction">${meta.reaction}</span>`:""}${
+        meta&&meta.t?`<small class="chatTime">${meta.t}</small>`:""}</div>`).join("")}
+      ${lastMine&&lastMine[2]&&lastMine[2].seen?`<div class="chatSeen">wyświetlono</div>`:""}
+      ${dmTyping[who]?`<div class="chatMsg typing"><span></span><span></span><span></span></div>`:""}
     </div>
     <div class="chatInputRow">
-      <input id="chatInput" class="phInput" placeholder="wiadomość…" maxlength="120">
+      <input id="chatInput" class="phInput" placeholder="wiadomość…" maxlength="240">
       <button class="phBtn primary" data-act="sendDM" data-arg="${who}">wyślij</button>
     </div></div>`;
 }
 function sendDM(who){
   const inp=$("chatInput");if(!inp||!inp.value.trim())return;
-  const p=phoneState();
+  const p=phoneState(), text=inp.value.trim();
   p.dmExtra[who]=p.dmExtra[who]||[];
-  p.dmExtra[who].push(["nadia",inp.value.trim()]);
+  const mine=["nadia",text,{t:fmtClock(),seen:false}];
+  p.dmExtra[who].push(mine);
   N().need("spoleczne",4);N().save();
   renderScreen();
-  setTimeout(()=>{
-    p.dmExtra[who].push([who,pick(REPLIES[who]||["dobra, ogarniam"])]);
+  /* realistyczny czat: wyświetlono → pisanie → seria odpowiedzi */
+  const mem=p.dmMemory[who]=p.dmMemory[who]||{};
+  const res=window.ChatEngine
+    ?ChatEngine.reply(who,text,mem,{day:S().day,loc:S().loc})
+    :{messages:[pick(REPLIES[who]||["dobra, ogarniam"])],effects:{rel:1,mood:1}};
+  setTimeout(()=>{mine[2].seen=true;
+    if(Math.random()<0.3)mine[2].reaction="❤️";
     N().save();
     if(isOpen&&screen==="dm"&&screenParam===who)renderScreen();
-    else pushNotif("instagram","Instagram",who+": "+p.dmExtra[who][p.dmExtra[who].length-1][1],"instagram");
-  },rnd(2500,6000));
+  },rnd(700,1800));
+  let delay=rnd(1400,2600);
+  res.messages.forEach((m,i)=>{
+    setTimeout(()=>{dmTyping[who]=true;
+      if(isOpen&&screen==="dm"&&screenParam===who)renderScreen();},delay);
+    delay+=Math.min(4200,700+m.length*55)+rnd(0,700);
+    setTimeout(()=>{
+      dmTyping[who]=false;
+      p.dmExtra[who].push([who,m,{t:fmtClock()}]);
+      N().save();
+      if(isOpen&&screen==="dm"&&screenParam===who)renderScreen();
+      else if(i===res.messages.length-1)
+        pushNotif("instagram","Instagram",PEOPLE[who].handle+": "+m,"instagram");
+    },delay);
+    delay+=rnd(500,1400);
+  });
+  /* wpływ rozmowy na grę: relacja, nastrój, plan w kalendarzu */
+  const fx=res.effects||{};
+  if(fx.rel&&S().rel)S().rel[who]=Math.min(100,(S().rel[who]||0)+fx.rel);
+  if(fx.mood)N().need("nastroj",fx.mood);
+  if(fx.plan){
+    p.calendarEvents.unshift({when:fx.plan.when,
+      what:fx.plan.what+" z "+who+" — "+fx.plan.where+" 💬"});
+    setTimeout(()=>N().toast("📅 dodano do kalendarza: "+fx.plan.what+" z "+who+
+      ", "+fx.plan.where+", "+fx.plan.when),delay+300);
+  }
+  N().save();
 }
 
 /* ---------- SNAPCHAT / APARAT ---------- */
@@ -856,7 +896,7 @@ function screenCalendar(){
     ["dzień "+s.rentDue,"czynsz 220 zł 🏠"],
     ["dzień 7","🌟 WIELKI POKAZ w teatrze"],
     ["po pokazie","tryb swobodny + paryż 🗼 ("+s.paris+"/2500 zł)"],
-  ];
+  ].concat((phoneState().calendarEvents||[]).map(e=>[e.when,e.what]));
   return `<div class="appScreen">${appHeader("Kalendarz 📅")}
     <div class="appBody">
       <div class="calToday">dzień ${s.day}</div>

@@ -31,10 +31,12 @@ const colliders=[],interactables=[],doors=[],props=[],messItems=[],lampGlows=[];
 let started=false,quality=1;
 window.G3D={ready:false};
 let lowQuality=false;
-try{ init(); }catch(err){
-  console.error("[Nadia3D] init failed, retrying low quality",err);
-  try{ lowQuality=true; const gl=$("gl"); if(gl)gl.innerHTML=""; init(); }
-  catch(err2){ console.error("[Nadia3D] init failed again",err2); fallback2D(err2); }
+function boot3D(){
+  try{ init(); }catch(err){
+    console.error("[Nadia3D] init failed, retrying low quality",err);
+    try{ lowQuality=true; const gl=$("gl"); if(gl)gl.innerHTML=""; init(); }
+    catch(err2){ console.error("[Nadia3D] init failed again",err2); fallback2D(err2); }
+  }
 }
 function fallback2D(err){
   const sc=$("scene"); if(sc)sc.classList.remove("legacy");
@@ -249,15 +251,50 @@ function poster(parent,src,w,h,x,y,z,ry){
 }
 function interact(x,z,r,label,fn){interactables.push({x,z,r,label,fn});}
 
-/* ---------- POSTACIE 3D ---------- */
-const SKIN={nadia:0xf6d7c3,piotrek:0xe8bfa5,julia:0xf0c8a8,basia:0xf8ddc9,oliwia:0xd9a37e,maja:0xc98d64};
-const HAIR={nadia:0x2e1a12,piotrek:0x241a14,julia:0x5a3d24,basia:0xb5501f,oliwia:0x2a1c12,maja:0x332016};
+/* ---------- POSTACIE 3D ----------
+   Wygląd 1:1 ze zdjęć z Instagrama (v6.3): konkretne osoby, zero sztucznych
+   dodatków — naturalne proporcje, matowa skóra, rysy/kolory z referencji
+   assets/{nadia-face,nadia,piotrek,julia,basia,oliwia,maja}.webp. */
+const LOOK={
+  /* Nadia: bardzo jasna karnacja, długie proste ciemne włosy z rudawym
+     odcieniem i przedziałkiem na środku, mocna kreska, czerwona szminka */
+  nadia:{skin:0xf3d9c8,hair:0x351a10,hairHi:0x5a2b18,brow:0x3a2418,iris:0x3d2412,
+    lip:0x9c1f28,faceW:0.94,jaw:0.92,cheek:0.9,eye:1.0,eyeGap:0.047,nose:1.0,lipW:1.0,
+    hip:1.14,waist:1.0,chest:1.0,shoulder:1.0,arm:0.92,thigh:1.0,height:1.0,
+    hairStyle:"longStraight",hairLen:0.62,hoop:0.030,liner:true,lashes:1.0},
+  /* Piotrek: szczupły, krótkie ciemne włosy, kolczyk, garnitur + czerwony krawat */
+  piotrek:{skin:0xecc3a8,hair:0x4b3524,hairHi:0x6b4c30,brow:0x3d2a1c,iris:0x4a3420,
+    lip:0xb98a7c,faceW:0.88,jaw:0.86,cheek:0.75,eye:0.92,eyeGap:0.045,nose:1.05,lipW:0.9,
+    hip:0.94,waist:0.92,chest:0.94,shoulder:1.04,arm:0.9,thigh:0.9,height:1.06,
+    hairStyle:"short",hairLen:0,hoop:0,liner:false,lashes:0.4},
+  /* Julia: opalona, długie falowane jasnobrązowe włosy, brązowy top, białe spodenki */
+  julia:{skin:0xd9a37c,hair:0x7a5230,hairHi:0xa67c4a,brow:0x5f4028,iris:0x6b5a2e,
+    lip:0xc07a72,faceW:0.90,jaw:0.88,cheek:1.0,eye:0.98,eyeGap:0.046,nose:0.95,lipW:0.95,
+    hip:1.08,waist:0.92,chest:0.95,shoulder:0.98,arm:0.9,thigh:1.05,height:1.03,
+    hairStyle:"longWavy",hairLen:0.60,hoop:0.016,liner:false,lashes:0.6},
+  /* Basia: jasna karnacja, piegi, długie falowane miedzianorude włosy, czerń */
+  basia:{skin:0xf2cdb4,hair:0xa83e14,hairHi:0xc85a24,brow:0x7a3a1e,iris:0x5a6b4a,
+    lip:0xc08a7a,faceW:0.90,jaw:0.87,cheek:0.95,eye:0.97,eyeGap:0.046,nose:0.92,lipW:1.0,
+    hip:1.06,waist:0.9,chest:0.98,shoulder:0.96,arm:0.88,thigh:0.95,height:1.02,
+    hairStyle:"longWavy",hairLen:0.58,hoop:0.018,liner:false,lashes:0.7,freckles:true},
+  /* Oliwia: opalona, brązowe włosy w wysokim koku, czarny strój treningowy */
+  oliwia:{skin:0xd69c72,hair:0x5a3d26,hairHi:0x8a6238,brow:0x402c1a,iris:0x3d2812,
+    lip:0xbc7f70,faceW:0.91,jaw:0.89,cheek:0.95,eye:0.98,eyeGap:0.046,nose:0.95,lipW:0.98,
+    hip:1.08,waist:0.92,chest:0.95,shoulder:0.99,arm:0.92,thigh:1.04,height:0.99,
+    hairStyle:"bun",hairLen:0,hoop:0.010,liner:false,lashes:0.6},
+  /* Maja: średnia karnacja, bardzo długie bujne ciemne loki, złote koła,
+     moro na białym długim rękawie, szerokie jasne jeansy */
+  maja:{skin:0xb97f5c,hair:0x1d130e,hairHi:0x33221a,brow:0x241610,iris:0x2a1a0e,
+    lip:0xa86a5e,faceW:0.92,jaw:0.9,cheek:0.95,eye:1.0,eyeGap:0.047,nose:1.0,lipW:1.05,
+    hip:1.1,waist:0.95,chest:0.97,shoulder:0.98,arm:0.9,thigh:0.98,height:1.01,
+    hairStyle:"longCurls",hairLen:0.62,hoop:0.026,liner:false,lashes:0.7},
+};
 const NPC_OUTFIT={
-  piotrek:{top:0x23242c,bottom:0x23242c,shoes:0x141416,sleeves:"jacket",jacket:0x2c2d38,skirt:0,tie:0xc8102e,shirt:0xf4f4f6},
-  julia:{top:0x7a4a30,bottom:0xf4f1ea,shoes:0xffffff,sleeves:"skin",skirt:0,shorts:true},
-  basia:{top:0x17181c,bottom:0x1d1d22,shoes:0xffffff,sleeves:"top",skirt:0,wide:true},
-  oliwia:{top:0x1a1a1e,bottom:0x232328,shoes:0xffffff,sleeves:"skin",skirt:0,wide:false},
-  maja:{top:0x55663f,bottom:0xa9c2dc,shoes:0xffffff,sleeves:"top",skirt:0,camo:true,wide:true},
+  piotrek:{top:0x1d2230,bottom:0x1d2230,shoes:0x111114,sleeves:"jacket",jacket:0x1d2230,skirt:0,tie:0xb80f24,shirt:0xf4f4f6},
+  julia:{top:0x6b4230,bottom:0xf5f2ec,shoes:0xffffff,sleeves:"skin",skirt:0,shorts:true,crop:true},
+  basia:{top:0x141418,bottom:0x141418,shoes:0xffffff,sleeves:"rolled",jacket:0x17181c,skirt:0,wide:true,crop:true},
+  oliwia:{top:0x141418,bottom:0x141418,shoes:0xffffff,sleeves:"skin",skirt:0,wide:false,crop:true,waistWrap:true},
+  maja:{top:0x55663f,bottom:0xb9cddd,shoes:0xffffff,sleeves:"layered",undershirt:0xf2f0ea,skirt:0,camo:true,wide:true},
 };
 function capsule(parent,r,len,mat,x,y,z,o={}){
   const m=new THREE.Mesh(new THREE.CapsuleGeometry(r,len,6,14),mat);
@@ -267,20 +304,44 @@ function capsule(parent,r,len,mat,x,y,z,o={}){
   m.castShadow=true;m.receiveShadow=true;parent.add(m);return m;
 }
 function buildCharacter(who){
-  const skin=MAT(SKIN[who],0.62), hairM=MAT(HAIR[who],0.55);
+  const L=LOOK[who];
+  /* matowa skóra i włosy — bez plastikowego połysku */
+  const skin=MAT(L.skin,0.9), hairM=MAT(L.hair,0.82), hairHiM=MAT(L.hairHi,0.82);
   const female=who!=="piotrek";
   const root=new THREE.Group();
+  root.scale.setScalar(L.height);
   const hips=new THREE.Group();hips.position.y=0.92;root.add(hips);
-  const C={who,root,hips,body:makeBody(0,0,0.34),phase:Math.random()*6,
-    action:null,actionT:0,talkT:0,speed:0,heading:0,anchor:null,wanderT:0,target:null};
+  const C={who,look:L,skinMat:skin,root,hips,body:makeBody(0,0,0.34),phase:Math.random()*6,
+    action:null,actionT:0,talkT:0,speed:0,heading:0,anchor:null,wanderT:0,target:null,
+    blinkT:1+Math.random()*3,blink:0,landT:0,wasGrounded:true,prevVy:0,
+    hairStrands:[],eyeGroups:[],leanX:0,leanZ:0,prevVx:0,prevVz:0,prevHeading:0,
+    idleSeed:Math.random()*20,weightShift:0};
+  /* miękki cień kontaktowy (skaluje się z wysokością nad ziemią) */
+  C.contactShadow=new THREE.Mesh(new THREE.CircleGeometry(0.34,24),
+    new THREE.MeshBasicMaterial({color:0x000000,transparent:true,opacity:0.30,depthWrite:false}));
+  C.contactShadow.rotation.x=-Math.PI/2;C.contactShadow.position.y=0.02;
+  C.contactShadow.visible=false;
+  if(typeof scene!=="undefined"&&scene)scene.add(C.contactShadow);
 
-  /* miednica + tors */
-  C.pelvis=sph(hips,0.155,MAT(0x222228,0.85),0,0.02,0,{sx:1.12,sy:0.82,sz:0.85});
+  /* miednica + tors o proporcjach konkretnej osoby ze zdjęć */
+  C.pelvis=sph(hips,0.148,MAT(0x222228,0.92),0,0.02,0,{sx:L.hip,sy:0.84,sz:0.84});
+  sph(hips,0.105,C.pelvis.material,0,0.0,-0.048,{sx:L.hip*0.9,sy:0.76,sz:0.74});
   const torso=new THREE.Group();torso.position.y=0.06;hips.add(torso);C.torso=torso;
-  C.torsoMesh=capsule(torso,0.155,0.30,MAT(0x333340,0.85),0,0.27,0,{sx:1.12,sz:0.78});
-  if(female){sph(torso,0.085,C.torsoMesh.material,-0.07,0.36,0.085,{sy:0.9,sz:0.75});
-             sph(torso,0.085,C.torsoMesh.material, 0.07,0.36,0.085,{sy:0.9,sz:0.75});}
-  C.chestL=torso.children[torso.children.length-2];C.chestR=torso.children[torso.children.length-1];
+  C.abdomen=capsule(torso,0.122,0.16,MAT(0x333340,0.92),0,0.15,0,
+    {sx:L.waist,sz:0.72});
+  C.torsoMesh=capsule(torso,0.146,0.22,MAT(0x333340,0.92),0,0.34,0,
+    {sx:(female?1.04:1.16)*L.chest,sz:0.78});
+  C.shoulders=capsule(torso,0.078,0.24*L.shoulder,C.torsoMesh.material,0,0.475,0,
+    {rz:Math.PI/2,sy:1,sz:0.8});
+  capsule(torso,0.05,0.10,skin,0,0.52,-0.01,{sx:1.55,sz:0.78});
+  if(female){C.chestL=sph(torso,0.072,C.torsoMesh.material,-0.062,0.36,0.08,{sy:0.9,sz:0.72});
+             C.chestR=sph(torso,0.072,C.torsoMesh.material, 0.062,0.36,0.08,{sy:0.9,sz:0.72});}
+  else{C.chestL=sph(torso,0.082,C.torsoMesh.material,-0.075,0.39,0.068,{sx:1.05,sy:0.72,sz:0.55});
+       C.chestR=sph(torso,0.082,C.torsoMesh.material, 0.075,0.39,0.068,{sx:1.05,sy:0.72,sz:0.55});}
+  /* dolna krawędź ubrania z grubością (ściągacz) */
+  C.hem=new THREE.Mesh(new THREE.TorusGeometry(0.145,0.022,10,26),C.abdomen.material);
+  C.hem.position.y=0.055;C.hem.rotation.x=Math.PI/2;C.hem.scale.set(1.02,0.78,1);
+  C.hem.castShadow=true;torso.add(C.hem);
   /* warstwy ubrania (przebierane) */
   C.jacketL=box(torso,0.13,0.46,0.30,MAT(0x444455,0.85),-0.145,0.26,0.01);
   C.jacketR=box(torso,0.13,0.46,0.30,MAT(0x444455,0.85), 0.145,0.26,0.01);
@@ -289,82 +350,189 @@ function buildCharacter(who){
   C.skirtMesh=cyl(hips,0.17,0.30,0.5,MAT(0xb3122e,0.8),0,-0.22,0,{seg:22});
   C.hood=sph(torso,0.13,MAT(0xb8b0a4,0.95),0,0.47,-0.13,{sy:0.8,sz:0.7});
   C.tie=box(torso,0.055,0.34,0.02,MAT(0xc8102e,0.6),0,0.30,0.145);
+  C.tieKnot=box(torso,0.05,0.055,0.03,MAT(0xa80e26,0.6),0,0.485,0.135);
+  C.lapelL=box(torso,0.085,0.30,0.025,MAT(0x35363f,0.85),-0.085,0.37,0.128,{rz:0.38});
+  C.lapelR=box(torso,0.085,0.30,0.025,MAT(0x35363f,0.85), 0.085,0.37,0.128,{rz:-0.38});
+  C.collar=new THREE.Mesh(new THREE.TorusGeometry(0.075,0.020,8,22),MAT(0xf4f4f6,0.8));
+  C.collar.position.set(0,0.515,0.01);C.collar.rotation.x=Math.PI/2-0.25;
+  C.collar.castShadow=true;torso.add(C.collar);
   C.printPlane=plane(torso,0.19,0.19,new THREE.MeshStandardMaterial(
-    {map:printTex("09"),transparent:true,roughness:0.8}),0,0.33,0.148);
-  /* biżuteria */
-  const gold=MAT(0xd4af37,0.3,0.85);
-  C.necklace=new THREE.Mesh(new THREE.TorusGeometry(0.085,0.008,8,28),gold);
-  C.necklace.position.set(0,0.44,0.045);C.necklace.rotation.x=1.15;torso.add(C.necklace);
-  C.medallion=cyl(torso,0.028,0.028,0.008,gold,0,0.345,0.135,{rx:Math.PI/2});
-  C.navel=sph(hips,0.014,MAT(0xe8e8f0,0.25,0.9),0,0.10,0.135);
+    {map:printTex("09"),transparent:true,roughness:0.9}),0,0.33,0.148);
+  /* białe wykończenie dekoltu i ramiączka haltera „09” jak na zdjęciu Nadii */
+  C.halterTrim=new THREE.Group();torso.add(C.halterTrim);
+  const trimM=MAT(0xf4f2ec,0.9);
+  for(const s of[-1,1]){
+    const edge=box(C.halterTrim,0.018,0.20,0.012,trimM,s*0.072,0.415,0.128,{rz:s*0.62,shadow:false});
+    edge.castShadow=false;
+    const strap=capsule(C.halterTrim,0.013,0.13,trimM,s*0.085,0.53,0.055,{rz:s*0.45,rx:-0.35});
+    strap.castShadow=false;
+  }
+  const trimBottom=box(C.halterTrim,0.24,0.016,0.012,trimM,0,0.135,0.118,{shadow:false});
+  trimBottom.castShadow=false;
+  C.halterTrim.visible=false;
+  /* koszula zawiązana w pasie (Oliwia) */
+  C.waistWrap=new THREE.Group();hips.add(C.waistWrap);
+  const wrap=cyl(C.waistWrap,0.185,0.20,0.13,MAT(0x141418,0.95),0,0.06,0,{seg:20});
+  wrap.scale.z=0.82;
+  box(C.waistWrap,0.07,0.30,0.03,MAT(0x141418,0.95),-0.05,-0.12,0.155,{rz:0.12});
+  box(C.waistWrap,0.07,0.26,0.03,MAT(0x141418,0.95),0.045,-0.10,0.155,{rz:-0.18});
+  C.waistWrap.visible=false;
+  /* biżuteria dokładnie jak na zdjęciach: warstwowe złote naszyjniki
+     z owalnym medalionem (Nadia, Maja), cienkie bransoletki (Nadia) */
+  const gold=MAT(0xc9a24a,0.38,0.85);
+  C.necklaces=[];
+  for(const [r,y,tilt] of[[0.072,0.475,1.25],[0.082,0.455,1.18],[0.092,0.435,1.12]]){
+    const n=new THREE.Mesh(new THREE.TorusGeometry(r,0.0035,8,32),gold);
+    n.position.set(0,y,0.04);n.rotation.x=tilt;torso.add(n);C.necklaces.push(n);
+  }
+  C.necklace=C.necklaces[1];
+  C.medallion=cyl(torso,0.026,0.026,0.007,gold,0,0.345,0.132,{rx:Math.PI/2});
+  C.medallion.scale.set(0.85,1,1.3); /* owalny medalion */
+  /* piercing pępka z wiszącym łańcuszkiem (Nadia, topy odsłaniające brzuch) */
+  C.navel=new THREE.Group();hips.add(C.navel);
+  sph(C.navel,0.008,MAT(0xd8d8e2,0.3,0.85),0,0.115,0.128,{shadow:false});
+  for(let i=0;i<3;i++)sph(C.navel,0.0045,MAT(0xd8d8e2,0.3,0.85),0,0.098-i*0.016,0.13,{shadow:false});
+  sph(C.navel,0.007,MAT(0xd8d8e2,0.3,0.85),0,0.045,0.13,{shadow:false});
 
   /* głowa */
   const head=new THREE.Group();head.position.y=0.60;torso.add(head);C.head=head;
-  cyl(head,0.045,0.05,0.10,skin,0,-0.03,0);
-  const skull=sph(head,0.125,skin,0,0.10,0,{sx:0.92,sy:1.08,sz:0.98});
-  sph(head,0.075,skin,0,0.015,0.045,{sx:0.95,sy:0.8,sz:0.9}); /* żuchwa/podbródek */
-  const white=MAT(0xffffff,0.35),iris=MAT(who==="nadia"?0x4a2c14:0x2e2018,0.3);
+  cyl(head,0.042,0.047,0.10,skin,0,-0.03,0);
+  const skull=sph(head,0.122,skin,0,0.10,0,{sx:L.faceW,sy:1.1,sz:0.96});
+  sph(head,0.072,skin,0,0.015,0.042,{sx:L.jaw,sy:0.78,sz:0.88}); /* żuchwa */
+  sph(head,0.030,skin,0,-0.012,0.078,{sx:0.88,sy:0.68,sz:0.78}); /* broda */
+  for(const s of[-1,1])sph(head,0.034,skin,s*0.074,0.062,0.068,
+    {sx:0.78*L.cheek,sy:0.72,sz:0.66}); /* kości policzkowe */
+  /* oczy naturalnej wielkości, migdałowe; kreska ze skrzydełkiem tylko Nadia */
+  const white=MAT(0xf6f1ea,0.55),iris=MAT(L.iris,0.5);
   C.eyes=[];
   for(const s of[-1,1]){
-    sph(head,0.019,white,s*0.046,0.115,0.106,{sz:0.55});
-    sph(head,0.010,iris,s*0.046,0.115,0.120,{sz:0.5});
-    sph(head,0.004,MAT(0xffffff,0.2),s*0.042,0.122,0.127,{shadow:false});
-    const liner=box(head,0.045,0.007,0.006,MAT(0x141014,0.5),s*0.048,0.136,0.112,{rz:s*0.35});
-    liner.castShadow=false;C.eyes.push(liner);
-    const brow=box(head,0.042,0.008,0.006,MAT(HAIR[who],0.7),s*0.047,0.158,0.108,{rz:-s*0.12});
+    const eyeG=new THREE.Group();eyeG.position.set(s*L.eyeGap,0.115,0.102);head.add(eyeG);
+    C.eyeGroups.push(eyeG);
+    sph(eyeG,0.0155*L.eye,white,0,0,0.002,{sx:1.3,sy:0.72,sz:0.5});
+    sph(eyeG,0.0082*L.eye,iris,0,0,0.011,{sz:0.45});
+    sph(eyeG,0.004,MAT(0x120c0a,0.5),0,0,0.016,{sz:0.45});
+    const lid=sph(eyeG,0.016,skin,0,0.008,0.003,{sx:1.25,sy:0.5,sz:0.55});
+    lid.castShadow=false;
+    const lashN=who==="nadia"?6:4;
+    for(let l=0;l<lashN;l++){
+      const lash=box(eyeG,0.0025,0.011*L.lashes,0.0025,MAT(0x1a1214,0.8),
+        -0.015+l*(0.03/(lashN-1)),0.013,0.011,{rz:-0.45+l*0.18,shadow:false});
+      lash.castShadow=false;
+    }
+    /* kreska: Nadia mocna ze skrzydełkiem, reszta brak/ledwie widoczna */
+    const liner=box(head,0.042,0.006,0.005,MAT(0x141014,0.7),s*(L.eyeGap+0.002),0.132,0.108,{rz:s*0.3});
+    liner.castShadow=false;liner.visible=L.liner;C.eyes.push(liner);
+    if(L.liner){const wing=box(head,0.02,0.005,0.005,MAT(0x141014,0.7),
+      s*(L.eyeGap+0.028),0.14,0.102,{rz:s*0.65,shadow:false});wing.castShadow=false;
+      C.eyes.push(wing);}
+    /* brwi w kolorze i kształcie ze zdjęć */
+    const brow=box(head,0.04,who==="nadia"?0.009:0.007,0.005,MAT(L.brow,0.9),
+      s*L.eyeGap,0.156,0.104,{rz:-s*(who==="nadia"?0.04:0.14)});
     brow.castShadow=false;
-    sph(head,0.026,skin,s*0.117,0.10,0,{sx:0.45,sy:0.8,sz:0.65}); /* ucho */
-    if(female){const hoop=new THREE.Mesh(new THREE.TorusGeometry(0.030,0.005,8,22),gold);
-      hoop.position.set(s*0.122,0.045,0);hoop.rotation.y=Math.PI/2;head.add(hoop);}
-    const blush=plane(head,0.045,0.03,new THREE.MeshStandardMaterial(
-      {color:0xff8fab,transparent:true,opacity:female?0.4:0.12,roughness:1}),
-      s*0.072,0.062,0.098,{ry:s*0.5});
+    sph(head,0.024,skin,s*0.112,0.10,0,{sx:0.42,sy:0.78,sz:0.62}); /* ucho */
+    if(L.hoop){const hoop=new THREE.Mesh(new THREE.TorusGeometry(L.hoop,0.0035,8,24),gold);
+      hoop.position.set(s*0.118,0.10-L.hoop-0.012,0);hoop.rotation.y=Math.PI/2;head.add(hoop);}
+    /* rumieniec ledwie widoczny — bez różowych plam */
+    const blush=plane(head,0.04,0.026,new THREE.MeshStandardMaterial(
+      {color:0xd98a76,transparent:true,opacity:0.07,roughness:1}),
+      s*0.068,0.062,0.094,{ry:s*0.5});
     blush.castShadow=false;if(s<0)C.blushL=blush;else C.blushR=blush;
   }
-  const nose=capsule(head,0.013,0.02,skin,0,0.082,0.122,{rx:0.5});nose.castShadow=false;
-  C.lips=capsule(head,0.016,0.026,MAT(female?0xa81224:0xb87a72,0.45),0,0.032,0.108,
-    {rz:Math.PI/2,sy:0.62,sz:0.55});
-  if(who==="basia")for(let i=0;i<14;i++) /* piegi */
-    sph(head,0.0035,MAT(0xa8663a,0.8),(Math.random()-0.5)*0.13,0.07+Math.random()*0.05,0.112,{shadow:false});
-  if(who==="piotrek")sph(head,0.012,MAT(0xd8d8e2,0.3,0.8),-0.122,0.055,0); /* kolczyk */
+  const nose=capsule(head,0.011*L.nose,0.018,skin,0,0.082,0.117,{rx:0.5});nose.castShadow=false;
+  sph(head,0.014,skin,0,0.068,0.121,{sx:1.2*L.nose,sy:0.68,sz:0.78});
+  for(const s of[-1,1])sph(head,0.004,MAT(0x8a5a4a,0.9),s*0.009,0.060,0.126,{shadow:false});
+  /* usta w kolorze ze zdjęć: Nadia głęboka czerwień, reszta naturalne */
+  C.lips=capsule(head,0.015,0.024*L.lipW,MAT(L.lip,0.68),0,0.034,0.104,
+    {rz:Math.PI/2,sy:0.6,sz:0.52});
+  capsule(head,0.012,0.019*L.lipW,C.lips.material,0,0.021,0.102,{rz:Math.PI/2,sy:0.58,sz:0.52});
+  if(L.freckles)for(let i=0;i<22;i++){ /* piegi Basi: nos i policzki, stały układ */
+    const fx=-0.055+(i%11)*0.011, fy=0.078+Math.floor(i/11)*0.014+((i*7)%3)*0.003;
+    sph(head,0.0028,MAT(0xa8663a,0.95),fx,fy,0.108-Math.abs(fx)*0.35,{shadow:false});}
+  if(who==="piotrek"){ /* mały kolczyk w lewym uchu */
+    const earring=new THREE.Mesh(new THREE.TorusGeometry(0.011,0.003,8,18),MAT(0xc9ccd4,0.35,0.85));
+    earring.position.set(0.118,0.072,0);earring.rotation.y=Math.PI/2;head.add(earring);}
 
-  /* włosy */
+  /* włosy dokładnie jak na zdjęciach każdej osoby */
   const hairG=new THREE.Group();head.add(hairG);C.hairG=hairG;
-  const scalp=sph(hairG,0.132,hairM,0,0.125,-0.018,{sx:0.96,sy:1.05,sz:1.0});
-  scalp.scale.y=1.02;
-  if(who==="nadia"||who==="basia"||who==="julia"){
-    const len=who==="julia"?0.34:0.55;
-    capsule(hairG,0.115,len,hairM,0,-len/2+0.02,-0.105,{sx:1.05,sz:0.55});
-    for(const s of[-1,1])capsule(hairG,0.038,len*0.8,hairM,s*0.115,-len*0.32,0.055,{sz:0.7});
-    if(who==="nadia")capsule(hairG,0.10,0.4,MAT(0x4a2418,0.55),0,-0.22,-0.125,{sx:1.0,sz:0.4});
-  }else if(who==="oliwia"){
-    sph(hairG,0.075,hairM,0,0.27,-0.07);
-    capsule(hairG,0.035,0.16,hairM,0,0.13,-0.14,{rx:0.25});
-  }else if(who==="maja"){
-    for(let i=0;i<26;i++){
-      const a=Math.random()*Math.PI*2,rr=0.10+Math.random()*0.045;
-      sph(hairG,0.038+Math.random()*0.02,hairM,Math.cos(a)*rr,
-        0.16-Math.abs(Math.sin(a))*0.16+Math.random()*0.05,Math.sin(a)*rr-0.02);
+  const scalp=sph(hairG,0.128,hairM,0,0.128,-0.02,{sx:L.faceW+0.03,sy:1.04,sz:0.99});
+  const strand=(x,z,r,l,mat,wave=0)=>{
+    const pivot=new THREE.Group();pivot.position.set(x,0.20,z);hairG.add(pivot);
+    capsule(pivot,r,l*0.55,mat||hairM,wave*0.3,-l*0.28,0,{sz:0.7,rz:wave});
+    capsule(pivot,r*0.82,l*0.5,mat||hairM,-wave*0.4,-l*0.72,0.004,{sz:0.66,rz:-wave*1.4});
+    capsule(pivot,r*0.6,l*0.3,mat||hairM,wave*0.2,-l-0.01,0.006,{sz:0.6,rz:wave});
+    C.hairStrands.push({pivot,phase:Math.random()*6,vx:0,vz:0,
+      restX:(Math.random()-0.5)*0.04,restZ:(Math.random()-0.5)*0.04});
+    return pivot;
+  };
+  if(L.hairStyle==="longStraight"||L.hairStyle==="longWavy"){
+    const len=L.hairLen, wave=L.hairStyle==="longWavy"?0.16:0.02;
+    for(let i=0;i<8;i++){const a=-1.15+i*0.33;
+      strand(Math.sin(a)*0.102,-Math.cos(a)*0.082,0.04,len*(0.94+((i*13)%5)*0.03),
+        i%3===1?hairHiM:hairM,(i%2?wave:-wave));}
+    for(const s of[-1,1]){
+      strand(s*0.114,0.04,0.034,len*0.9,hairM,s*wave*0.6); /* pasma przy twarzy */
+      strand(s*0.122,-0.025,0.038,len*0.96,s>0?hairHiM:hairM,-s*wave*0.5);
     }
-    sph(hairG,0.07,hairM,0,0.29,-0.03);
-  }else{ /* piotrek: krótkie */
-    scalp.position.y=0.145;scalp.scale.set(0.94,0.88,0.98);
+    if(who==="nadia"){ /* przedziałek na środku jak na zdjęciu */
+      const part=box(hairG,0.008,0.012,0.16,skin,0,0.238,0.01,{rx:0.35,shadow:false});
+      part.castShadow=false;
+      for(const s of[-1,1])capsule(hairG,0.026,0.09,hairM,s*0.055,0.185,0.085,{rz:s*0.55,sz:0.55});
+    }
+  }else if(L.hairStyle==="bun"){ /* Oliwia: wysoki kok, pasma przy twarzy */
+    sph(hairG,0.068,hairHiM,0,0.275,-0.055,{sy:0.92});
+    sph(hairG,0.05,hairM,0.02,0.30,-0.07);
+    capsule(hairG,0.03,0.13,hairM,0,0.14,-0.125,{rx:0.22});
+    for(const s of[-1,1])capsule(hairG,0.016,0.10,hairM,s*0.105,0.10,0.055,{rz:s*0.18,sz:0.6});
+  }else if(L.hairStyle==="longCurls"){ /* Maja: bujne loki aż do pasa */
+    for(let i=0;i<54;i++){
+      const a=(i/54)*Math.PI*2, side=Math.cos(a), back=Math.sin(a);
+      if(back>0.55&&Math.abs(side)<0.55)continue; /* twarz odsłonięta */
+      const drop=0.12+((i*17)%10)*0.055+(back<0?0.22:0.1);
+      sph(hairG,0.034+((i*7)%4)*0.006,i%4===1?hairHiM:hairM,
+        side*(0.115+((i*11)%5)*0.012),0.20-drop,back*0.10-0.025);
+    }
+    sph(hairG,0.085,hairM,0,0.24,-0.03,{sy:0.85});
+    for(const s of[-1,1])for(let i=0;i<6;i++)
+      sph(hairG,0.04,i%2?hairHiM:hairM,s*(0.125+((i*7)%3)*0.014),0.06-i*0.105,0.03-((i*5)%3)*0.02);
+  }else{ /* Piotrek: krótkie, ścięte boki, teksturowana góra */
+    scalp.position.y=0.15;scalp.scale.set(0.9,0.82,0.95);
+    for(let i=0;i<9;i++){
+      const a=-0.9+i*0.225;
+      capsule(hairG,0.02,0.045,i%3===1?hairHiM:hairM,
+        Math.sin(a)*0.075,0.225+((i*7)%3)*0.008,Math.cos(a)*0.055-0.01,
+        {rz:Math.sin(a)*0.5,rx:-0.25});
+    }
   }
 
   /* ramiona */
   function arm(side){
-    const sh=new THREE.Group();sh.position.set(side*0.205,0.475,0);torso.add(sh);
-    sph(sh,0.062,skin,0,0.01,0);
-    const upper=capsule(sh,0.046,0.20,skin,0,-0.14,0);
-    const sleeve=capsule(sh,0.060,0.18,MAT(0x333340,0.85),0,-0.13,0);
+    const sh=new THREE.Group();sh.position.set(side*0.20*L.shoulder,0.475,0);torso.add(sh);
+    sph(sh,0.056*L.arm,skin,side*0.01,0.015,0,{sy:1.1}); /* bark */
+    const upper=capsule(sh,0.041*L.arm,0.19,skin,0,-0.14,0,{sx:0.94,sz:1.0});
+    sph(sh,0.042*L.arm,skin,0,-0.10,0.014,{sy:1.3,sz:0.85});
+    const sleeve=capsule(sh,0.062,0.18,MAT(0x333340,0.85),0,-0.13,0);
+    const cuff=new THREE.Mesh(new THREE.TorusGeometry(0.058,0.014,8,20),MAT(0x333340,0.85));
+    cuff.position.y=-0.235;cuff.rotation.x=Math.PI/2;cuff.castShadow=true;sh.add(cuff);
     const el=new THREE.Group();el.position.y=-0.285;sh.add(el);
-    capsule(el,0.039,0.19,skin,0,-0.125,0);
-    const foreSleeve=capsule(el,0.048,0.17,MAT(0x333340,0.85),0,-0.115,0);
-    const hand=sph(el,0.042,skin,0,-0.285,0.005,{sy:1.25,sz:0.7});
-    for(let f=0;f<4;f++)capsule(el,0.008,0.03,skin,-0.024+f*0.016,-0.345,0.012);
-    const bracelet=new THREE.Mesh(new THREE.TorusGeometry(0.045,0.007,8,20),gold);
+    sph(el,0.034,skin,0,0,-0.008); /* łokieć */
+    capsule(el,0.035*L.arm,0.10,skin,0,-0.07,0);
+    capsule(el,0.027,0.12,skin,0,-0.175,0); /* zwężenie do nadgarstka */
+    const foreSleeve=capsule(el,0.050,0.17,MAT(0x333340,0.85),0,-0.115,0);
+    const foreCuff=new THREE.Mesh(new THREE.TorusGeometry(0.044,0.012,8,20),MAT(0x333340,0.85));
+    foreCuff.position.y=-0.215;foreCuff.rotation.x=Math.PI/2;foreCuff.castShadow=true;el.add(foreCuff);
+    /* dłoń: śródręcze, palce o różnej długości, kciuk */
+    const handG=new THREE.Group();handG.position.set(0,-0.255,0.004);el.add(handG);
+    const hand=sph(handG,0.040,skin,0,-0.028,0,{sx:0.92,sy:1.3,sz:0.55});
+    const fingerLen=[0.042,0.052,0.048,0.036];
+    for(let f=0;f<4;f++){
+      const fg=new THREE.Group();fg.position.set(-0.027+f*0.018,-0.075,0.002);handG.add(fg);
+      capsule(fg,0.0075,fingerLen[f],skin,0,-fingerLen[f]/2,0);
+      fg.rotation.x=-0.18; /* naturalne lekkie zgięcie */
+    }
+    const thumb=capsule(handG,0.009,0.038,skin,-side*0.040,-0.045,0.014,{rz:side*0.65,rx:-0.3});
+    const bracelet=new THREE.Mesh(new THREE.TorusGeometry(0.038,0.0032,8,22),gold);
     bracelet.position.y=-0.235;bracelet.rotation.x=Math.PI/2;el.add(bracelet);
-    return {sh,el,upper,sleeve,foreSleeve,hand,bracelet};
+    return {sh,el,upper,sleeve,foreSleeve,hand,handG,bracelet,cuff,foreCuff};
   }
   C.armL=arm(-1);C.armR=arm(1);
   /* rekwizyty w dłoni: odkurzacz/ścierka, patelnia, pędzel */
@@ -380,36 +548,57 @@ function buildCharacter(who){
   /* nogi */
   function leg(side){
     const hip=new THREE.Group();hip.position.set(side*0.092,-0.03,0);hips.add(hip);
-    const thigh=capsule(hip,0.072,0.27,skin,0,-0.20,0);
-    const pants=capsule(hip,0.088,0.26,MAT(0x222228,0.9),0,-0.20,0);
+    const thigh=capsule(hip,0.068*L.thigh,0.25,skin,0,-0.19,0,{sx:0.94,sz:1.0});
+    sph(hip,0.062*L.thigh,skin,0,-0.13,0.016,{sy:1.45,sz:0.85});
+    const pants=capsule(hip,0.090,0.25,MAT(0x222228,0.9),0,-0.20,0);
     const knee=new THREE.Group();knee.position.y=-0.43;hip.add(knee);
-    const shin=capsule(knee,0.050,0.27,skin,0,-0.20,0);
-    const pantsLow=capsule(knee,0.068,0.26,MAT(0x222228,0.9),0,-0.20,0);
-    const shoe=box(knee,0.095,0.07,0.24,MAT(0xffffff,0.6),0,-0.425,0.045);
-    box(knee,0.10,0.028,0.25,MAT(0xe8e8ec,0.7),0,-0.452,0.045);
-    return {hip,knee,thigh,pants,shin,pantsLow,shoe};
+    sph(knee,0.048,skin,0,0,0.016,{sy:0.9}); /* rzepka */
+    const shin=capsule(knee,0.041,0.24,skin,0,-0.20,0);
+    sph(knee,0.047,skin,0,-0.11,-0.024,{sy:1.4,sz:0.82}); /* łydka */
+    capsule(knee,0.030,0.10,skin,0,-0.345,-0.005); /* ścięgno Achillesa/kostka */
+    const pantsLow=capsule(knee,0.070,0.25,MAT(0x222228,0.9),0,-0.20,0);
+    const pantCuff=new THREE.Mesh(new THREE.TorusGeometry(0.066,0.015,8,20),MAT(0x222228,0.9));
+    pantCuff.position.y=-0.345;pantCuff.rotation.x=Math.PI/2;pantCuff.castShadow=true;knee.add(pantCuff);
+    /* stopa na pivocie kostki: przetaczanie pięta-palce przy chodzeniu */
+    const ankle=new THREE.Group();ankle.position.set(0,-0.425,0);knee.add(ankle);
+    const shoe=box(ankle,0.095,0.065,0.23,MAT(0xffffff,0.6),0,-0.012,0.04);
+    const toe=sph(ankle,0.048,shoe.material,0,-0.018,0.145,{sx:0.95,sy:0.62,sz:1.0});
+    const heel=box(ankle,0.09,0.075,0.07,shoe.material,0,-0.005,-0.055);
+    const sole=box(ankle,0.10,0.026,0.26,MAT(0xe8e8ec,0.7),0,-0.052,0.045);
+    for(let l=0;l<3;l++)box(ankle,0.07,0.008,0.018,MAT(0xd8d8de,0.8),0,0.026,0.03+l*0.035,{shadow:false});
+    return {hip,knee,ankle,thigh,pants,shin,pantsLow,shoe,sole,pantCuff,shoeParts:[shoe,toe,heel]};
   }
   C.legL=leg(-1);C.legR=leg(1);
   root.traverse(m=>{if(m.isMesh){m.castShadow=true;}});
   return C;
 }
 function applyOutfit3D(C,o){
-  const topM=o.camo?new THREE.MeshStandardMaterial({map:camoTex(),roughness:0.9})
-                   :MAT(o.top,0.85);
-  if(o.sequin){topM.metalness=0.55;topM.roughness=0.35;topM.emissive=new THREE.Color(0x3a1050);}
+  const topM=o.camo?new THREE.MeshStandardMaterial({map:camoTex(),roughness:0.95})
+                   :MAT(o.top,0.92);
+  if(o.sequin){topM.metalness=0.35;topM.roughness=0.5;} /* połysk cekinów, bez świecenia */
   if(o.shirt)topM.color.set(o.shirt);
   C.torsoMesh.material=topM;
+  /* crop top: odsłonięty brzuch jak na zdjęciach */
+  if(C.abdomen)C.abdomen.material=o.crop?C.skinMat:topM;
+  if(C.shoulders)C.shoulders.material=(o.sleeves==="jacket"||o.sleeves==="rolled")
+    ?MAT(o.jacket,0.92):topM;
+  if(C.hem){C.hem.material=topM;C.hem.position.y=o.crop?0.17:0.055;}
   if(C.chestL){C.chestL.material=topM;C.chestR.material=topM;}
   const botM=o.camo&&C.who==="maja"?MAT(o.bottom,0.9)
     :(o.camo?new THREE.MeshStandardMaterial({map:camoTex(),roughness:0.9}):MAT(o.bottom,0.9));
   C.pelvis.material=o.skirt?topM:botM;
-  const sleeveM=o.sleeves==="jacket"?MAT(o.jacket,0.88):topM;
+  const sleeveM=(o.sleeves==="jacket"||o.sleeves==="rolled")?MAT(o.jacket,0.92):topM;
+  /* Maja: koszulka moro na białym długim rękawie; Basia: podwinięte rękawy koszuli */
+  const foreM=o.sleeves==="layered"?MAT(o.undershirt||0xf2f0ea,0.92):sleeveM;
   for(const a of[C.armL,C.armR]){
     a.sleeve.visible=o.sleeves!=="skin";
     a.sleeve.material=sleeveM;
-    a.foreSleeve.visible=o.sleeves==="top"||o.sleeves==="jacket";
-    a.foreSleeve.material=sleeveM;
-    a.bracelet.visible=C.who==="nadia"||C.who==="maja";
+    a.foreSleeve.visible=o.sleeves==="top"||o.sleeves==="jacket"||o.sleeves==="layered";
+    a.foreSleeve.material=foreM;
+    if(a.cuff){a.cuff.visible=o.sleeves!=="skin";a.cuff.material=sleeveM;}
+    if(a.foreCuff){a.foreCuff.visible=a.foreSleeve.visible;
+      a.foreCuff.material=foreM;}
+    a.bracelet.visible=C.who==="nadia"; /* cienkie złote bransoletki ze zdjęć */
   }
   const wide=o.wide?1.28:1.0;
   for(const l of[C.legL,C.legR]){
@@ -418,7 +607,11 @@ function applyOutfit3D(C,o){
     l.pants.scale.set(wide,1,wide);l.pantsLow.scale.set(wide,1,wide);
     if(o.shorts){l.pants.scale.y=0.55;l.pants.position.y=-0.11;}
     else{l.pants.scale.y=1;l.pants.position.y=-0.20;}
-    l.shoe.material=MAT(o.shoes,0.55);
+    const shoeM=MAT(o.shoes,0.75);
+    l.shoe.material=shoeM;
+    if(l.shoeParts)for(const p of l.shoeParts)p.material=shoeM;
+    if(l.pantCuff){l.pantCuff.visible=!o.skirt&&!o.shorts;l.pantCuff.material=botM;
+      l.pantCuff.scale.set(wide,wide,1);}
   }
   C.skirtMesh.visible=!!o.skirt;
   if(o.skirt){C.skirtMesh.material=topM;C.skirtMesh.scale.y=o.skirt/0.5;
@@ -431,20 +624,28 @@ function applyOutfit3D(C,o){
   if(o.coat)C.coatMesh.material=MAT(o.jacket,0.92);
   C.hood.visible=!!o.hood;
   C.tie.visible=!!o.tie;
+  if(C.tieKnot)C.tieKnot.visible=!!o.tie;
+  if(C.lapelL){C.lapelL.visible=C.lapelR.visible=hasJacket;
+    if(hasJacket){const lm=MAT(o.jacket,0.85);C.lapelL.material=lm;C.lapelR.material=lm;}}
+  if(C.collar)C.collar.visible=!!o.tie||hasJacket;
   C.printPlane.visible=!!o.print;
   if(o.print)C.printPlane.material.map=printTex(o.print);
-  C.necklace.visible=C.medallion.visible=(C.who==="nadia"||C.who==="maja");
-  C.navel.visible=C.who==="nadia"&&!o.skirt&&o.sleeves==="skin";
+  if(C.halterTrim)C.halterTrim.visible=!!o.halter;
+  if(C.waistWrap)C.waistWrap.visible=!!o.waistWrap;
+  const jewelry=C.who==="nadia"||C.who==="maja";
+  if(C.necklaces)for(const n of C.necklaces)n.visible=jewelry;
+  C.medallion.visible=jewelry;
+  C.navel.visible=C.who==="nadia"&&!!o.crop;
 }
 const MAKEUP3D={
-  "09":{lip:0x8e1420,liner:1,blush:0.42},natural:{lip:0xc97b84,liner:0.45,blush:0.3},
-  stage:{lip:0xd81b4a,liner:1.25,blush:0.55},pink:{lip:0xff7fae,liner:0.8,blush:0.6},
-  dark:{lip:0x6e0f1e,liner:1.35,blush:0.32},fresh:{lip:0xd99a9a,liner:0.08,blush:0.18},
+  "09":{lip:0x9c1f28,liner:1,blush:0.08},natural:{lip:0xbf8578,liner:0.1,blush:0.06},
+  stage:{lip:0xb01e32,liner:1.15,blush:0.14},pink:{lip:0xd97a92,liner:0.8,blush:0.16},
+  dark:{lip:0x7a1622,liner:1.25,blush:0.1},fresh:{lip:0xc98f86,liner:0.08,blush:0.06},
 };
 function applyMakeup3D(C,lookId){
   const m=MAKEUP3D[lookId]||MAKEUP3D["09"];
-  C.lips.material=MAT(m.lip,0.42);
-  for(const e of C.eyes)e.scale.set(1,m.liner,1);
+  C.lips.material=MAT(lookId==="natural"&&C.look?C.look.lip:m.lip,0.68);
+  for(const e of C.eyes){e.visible=m.liner>0.2;e.scale.set(1,m.liner,1);}
   if(C.blushL){C.blushL.material.opacity=m.blush;C.blushR.material.opacity=m.blush;}
 }
 
@@ -467,35 +668,68 @@ function buildCat(){
 
 /* ---------- ANIMACJE PROCEDURALNE ---------- */
 function poseReset(C){
-  C.hips.position.y=0.92;C.hips.rotation.set(0,0,0);
-  C.torso.rotation.set(0,0,0);C.head.rotation.set(0,0,0);
+  C.hips.position.y=0.92;C.hips.rotation.set(0,0,0);C.hips.position.x=0;
+  C.torso.rotation.set(0,0,0);C.torso.scale.set(1,1,1);C.head.rotation.set(0,0,0);
   for(const a of[C.armL,C.armR]){a.sh.rotation.set(0,0,a===C.armL?0.10:-0.10);a.el.rotation.set(-0.12,0,0);}
-  for(const l of[C.legL,C.legR]){l.hip.rotation.set(0,0,0);l.knee.rotation.set(0,0,0);}
+  for(const l of[C.legL,C.legR]){l.hip.rotation.set(0,0,0);l.knee.rotation.set(0,0,0);
+    if(l.ankle)l.ankle.rotation.set(0,0,0);}
   C.propVac.visible=false;C.propPan.visible=false;
 }
 function animateChar(C,dt,t){
   const sp=C.speed;
-  C.phase+=dt*(2.2+sp*2.6);
+  /* długość kroku rośnie z prędkością; częstotliwość dobrana tak,
+     by stopa w fazie podporu nie ślizgała się po podłożu */
+  const stride=clamp(0.55+sp*0.16,0.55,1.85);
+  if(sp>0.25&&C.body.grounded)C.phase+=dt*(sp/stride)*Math.PI;
+  else C.phase+=dt*1.2;
   const ph=C.phase;
+  /* lądowanie: wykryj przejście powietrze->ziemia */
+  if(C.body.grounded&&!C.wasGrounded&&C.prevVy<-2.5)C.landT=1;
+  C.wasGrounded=C.body.grounded;C.prevVy=C.body.vy;
+  if(C.landT>0)C.landT=Math.max(0,C.landT-dt*3.2);
+  /* bezwładność: pochylenie z przyspieszenia i skrętu (sprężyna) */
+  const ax=dt>0?(C.body.vx-C.prevVx)/dt:0, az=dt>0?(C.body.vz-C.prevVz)/dt:0;
+  C.prevVx=C.body.vx;C.prevVz=C.body.vz;
+  const fwdX=Math.sin(C.heading),fwdZ=Math.cos(C.heading);
+  const accF=clamp((ax*fwdX+az*fwdZ)*0.012,-0.16,0.22);
+  const accS=clamp((ax*fwdZ-az*fwdX)*0.010,-0.14,0.14);
+  const turnRate=dt>0?angleDelta(C.prevHeading,C.heading)/dt:0;
+  C.prevHeading=C.heading;
+  C.leanX=lerp(C.leanX,accF,1-Math.pow(0.001,dt));
+  C.leanZ=lerp(C.leanZ,accS+clamp(turnRate*sp*0.012,-0.18,0.18),1-Math.pow(0.001,dt));
+  /* mruganie */
+  C.blinkT-=dt;
+  if(C.blinkT<=0){C.blink=1;C.blinkT=2.2+Math.random()*3.4;}
+  if(C.blink>0)C.blink=Math.max(0,C.blink-dt*7);
+  const lidScale=1-Math.sin(Math.min(1,C.blink)*Math.PI)*0.88;
+  for(const e of C.eyeGroups)e.scale.y=lidScale;
   poseReset(C);
   const moving=sp>0.25, run=sp>5.2;
   if(C.action){
     C.actionT+=dt;
     const a=C.action,at=C.actionT;
     if(a==="dance"){
-      const b=Math.abs(Math.sin(at*7));
-      C.hips.position.y=0.86+b*0.10;
-      C.hips.rotation.y=Math.sin(at*3.5)*0.45;
-      C.torso.rotation.z=Math.sin(at*7)*0.14;
-      C.armL.sh.rotation.set(-2.4+Math.sin(at*7)*0.8,0,0.7);
-      C.armR.sh.rotation.set(-2.4+Math.cos(at*7)*0.8,0,-0.7);
-      C.armL.el.rotation.x=-0.6+Math.sin(at*14)*0.5;
-      C.armR.el.rotation.x=-0.6+Math.cos(at*14)*0.5;
-      C.legL.hip.rotation.x=Math.sin(at*7)*0.55;
-      C.legR.hip.rotation.x=-Math.sin(at*7)*0.55;
-      C.legL.knee.rotation.x=Math.max(0,-Math.sin(at*7))*0.9;
-      C.legR.knee.rotation.x=Math.max(0,Math.sin(at*7))*0.9;
-      C.head.rotation.z=Math.sin(at*7)*0.16;
+      /* hip-hop: bounce, izolacje klatki i bioder, roll barków, head bob */
+      const beat=at*7, b=Math.abs(Math.sin(beat));
+      C.hips.position.y=0.84+b*0.11;
+      C.hips.position.x=Math.sin(beat*0.5)*0.05;
+      C.hips.rotation.y=Math.sin(beat*0.5)*0.5;
+      C.hips.rotation.z=Math.sin(beat)*0.13;
+      C.torso.rotation.y=-Math.sin(beat*0.5)*0.35;      /* izolacja: klatka przeciw biodrom */
+      C.torso.rotation.x=0.12+Math.max(0,Math.sin(beat*2))*0.16; /* chest pop */
+      C.torso.rotation.z=Math.sin(beat+0.6)*0.15;
+      C.armL.sh.rotation.set(-2.3+Math.sin(beat)*0.85,0,0.75+Math.sin(beat*0.5)*0.3);
+      C.armR.sh.rotation.set(-2.3+Math.cos(beat)*0.85,0,-0.75-Math.cos(beat*0.5)*0.3);
+      C.armL.el.rotation.x=-0.7+Math.sin(beat*2)*0.55;
+      C.armR.el.rotation.x=-0.7+Math.cos(beat*2)*0.55;
+      C.legL.hip.rotation.x=Math.sin(beat)*0.6;
+      C.legR.hip.rotation.x=-Math.sin(beat)*0.6;
+      C.legL.knee.rotation.x=0.35+Math.max(0,-Math.sin(beat))*1.0;
+      C.legR.knee.rotation.x=0.35+Math.max(0,Math.sin(beat))*1.0;
+      if(C.legL.ankle)C.legL.ankle.rotation.x=-0.3+Math.sin(beat)*0.45;
+      if(C.legR.ankle)C.legR.ankle.rotation.x=-0.3-Math.sin(beat)*0.45;
+      C.head.rotation.z=Math.sin(beat)*0.18;
+      C.head.rotation.x=Math.sin(beat*2)*0.10;
     }else if(a==="clean"){
       C.propVac.visible=true;
       C.torso.rotation.x=0.42+Math.sin(at*5)*0.08;
@@ -556,28 +790,73 @@ function animateChar(C,dt,t){
     }
     if(C.actionDur&&C.actionT>=C.actionDur){C.action=null;C.actionDur=0;}
   }else if(moving){
-    const amp=run?0.95:0.62, swing=Math.sin(ph);
-    C.legL.hip.rotation.x=swing*amp;
-    C.legR.hip.rotation.x=-swing*amp;
-    C.legL.knee.rotation.x=Math.max(0,-Math.sin(ph-0.7))*(run?1.5:0.95);
-    C.legR.knee.rotation.x=Math.max(0,Math.sin(ph-0.7))*(run?1.5:0.95);
-    C.armL.sh.rotation.x=-swing*amp*0.82;
-    C.armR.sh.rotation.x=swing*amp*0.82;
-    C.armL.el.rotation.x=-0.35-Math.max(0,swing)*(run?0.9:0.4);
-    C.armR.el.rotation.x=-0.35-Math.max(0,-swing)*(run?0.9:0.4);
-    C.hips.position.y=0.92+Math.abs(Math.cos(ph))*(run?0.075:0.04)-0.02;
-    C.hips.rotation.z=Math.sin(ph)*0.055;
-    C.hips.rotation.y=Math.sin(ph)*0.10;
-    C.torso.rotation.x=run?0.20:0.07;
-    C.torso.rotation.y=-Math.sin(ph)*0.09;
-    C.head.rotation.x=run?-0.10:-0.03;
+    /* naturalny cykl: faza podporu (noga prosta, stopa przetacza się
+       pięta->palce) i wymachu (kolano zgina się, stopa unosi) */
+    const legLen=0.86;
+    const amp=Math.asin(clamp(stride*0.5/legLen,0.2,0.92));
+    const gait=(leg,phase)=>{
+      const s=Math.sin(phase), c=Math.cos(phase);
+      leg.hip.rotation.x=s*amp;
+      /* kolano: lekkie ugięcie przy obciążeniu + mocne zgięcie w wymachu */
+      const swingFlex=Math.max(0,Math.sin(phase-2.2));
+      leg.knee.rotation.x=0.06+swingFlex*swingFlex*(run?1.9:1.15)
+        +Math.max(0,c)*0.10;
+      /* kostka: dorsifleksja w podporze, wybicie z palców na końcu podporu */
+      if(leg.ankle)leg.ankle.rotation.x=
+        -s*amp*0.55+Math.max(0,-Math.sin(phase+0.5))*(run?0.75:0.5)
+        -swingFlex*0.35;
+      return s;
+    };
+    const sL=gait(C.legL,ph), sR=gait(C.legR,ph+Math.PI);
+    /* ręce przeciwnie do nóg, łokcie bardziej zgięte w biegu */
+    const armAmp=amp*(run?1.05:0.78);
+    C.armL.sh.rotation.x=-sL*armAmp;
+    C.armR.sh.rotation.x=-sR*armAmp;
+    C.armL.sh.rotation.z=0.10+(run?0.10:0.03);
+    C.armR.sh.rotation.z=-0.10-(run?0.10:0.03);
+    C.armL.el.rotation.x=-(run?1.15:0.38)-Math.max(0,-sL)*(run?0.5:0.35);
+    C.armR.el.rotation.x=-(run?1.15:0.38)-Math.max(0,-sR)*(run?0.5:0.35);
+    /* miednica: roll, yaw i przesunięcie boczne; barki przeciwnie */
+    C.hips.rotation.z=Math.sin(ph)*0.075;
+    C.hips.rotation.y=Math.sin(ph)*0.13;
+    C.hips.position.x=Math.sin(ph)*0.028;
+    C.torso.rotation.y=-Math.sin(ph)*0.11;
+    C.torso.rotation.z=-Math.sin(ph)*0.045;
+    /* bounce: dwa uniesienia na cykl, niżej przy podwójnym podporze */
+    const bounce=run?0.085:0.038;
+    C.hips.position.y=0.92-Math.abs(Math.sin(ph))*bounce+(run?0.035:0.012);
+    /* pochylenie do przodu z prędkością + bezwładność; głowa stabilizuje wzrok */
+    C.torso.rotation.x=(run?0.24:0.06+sp*0.012)+C.leanX;
+    C.hips.rotation.x=C.leanX*0.4;
+    C.torso.rotation.z+=C.leanZ;
+    C.head.rotation.x=-(run?0.14:0.04)-C.leanX*0.6+Math.sin(ph*2)*0.02;
+    C.head.rotation.z=-C.leanZ*0.55;
   }else{
-    /* idle: oddychanie, mikro-ruchy */
-    const br=Math.sin(t*1.7+C.phase);
+    /* idle: oddychanie, przenoszenie ciężaru z nogi na nogę, mikro-ruchy */
+    const br=Math.sin(t*1.7+C.idleSeed);
+    C.weightShift=Math.sin(t*0.35+C.idleSeed);
     C.torso.scale.y=1+br*0.012;
-    C.armL.sh.rotation.x=br*0.035;C.armR.sh.rotation.x=-br*0.035;
-    C.head.rotation.y=Math.sin(t*0.45+C.phase)*0.14;
-    C.hips.position.y=0.92+br*0.006;
+    C.torso.scale.x=1+br*0.008;
+    C.hips.position.x=C.weightShift*0.035;
+    C.hips.rotation.z=C.weightShift*0.045;
+    C.hips.rotation.y=Math.sin(t*0.22+C.idleSeed)*0.05;
+    C.legL.knee.rotation.x=0.05+Math.max(0,C.weightShift)*0.10;
+    C.legR.knee.rotation.x=0.05+Math.max(0,-C.weightShift)*0.10;
+    C.armL.sh.rotation.x=br*0.04;C.armR.sh.rotation.x=-br*0.04;
+    C.armL.el.rotation.x=-0.16+br*0.03;C.armR.el.rotation.x=-0.16-br*0.03;
+    C.head.rotation.y=Math.sin(t*0.45+C.idleSeed)*0.16;
+    C.head.rotation.z=Math.sin(t*0.3+C.idleSeed)*0.035;
+    C.hips.position.y=0.915+br*0.006;
+    /* co jakiś czas poprawia włosy (tylko długowłose postacie) */
+    if(C.hairStrands.length&&C.talkT<=0){
+      const cyc=(t*0.11+C.idleSeed)%1;
+      if(cyc<0.09){
+        const k=Math.sin(cyc/0.09*Math.PI);
+        C.armR.sh.rotation.set(-0.4-k*1.9,0,-0.25-k*0.5);
+        C.armR.el.rotation.x=-0.4-k*1.5;
+        C.head.rotation.z=k*0.14;
+      }
+    }
     if(C.talkT>0){
       C.talkT-=dt;
       C.armL.sh.rotation.x=-0.5+Math.sin(t*5.4)*0.28;
@@ -587,13 +866,56 @@ function animateChar(C,dt,t){
     }
   }
   if(!C.body.grounded&&!C.action){
-    C.legL.hip.rotation.x=-0.55;C.legR.hip.rotation.x=0.35;
-    C.legL.knee.rotation.x=0.9;C.legR.knee.rotation.x=0.5;
-    C.armL.sh.rotation.z=0.85;C.armR.sh.rotation.z=-0.85;
-    C.armL.sh.rotation.x=-0.5;C.armR.sh.rotation.x=-0.5;
+    /* powietrze: wznoszenie = nogi podciągnięte, opadanie = przygotowanie do lądowania */
+    const vy=C.body.vy, rising=vy>0.5;
+    const tuck=clamp(vy*0.09,-0.25,0.65);
+    C.legL.hip.rotation.x=-0.45-tuck*0.5;
+    C.legR.hip.rotation.x=rising?0.30:-0.25;
+    C.legL.knee.rotation.x=0.85+tuck*0.6;
+    C.legR.knee.rotation.x=rising?0.55:0.95;
+    if(C.legL.ankle)C.legL.ankle.rotation.x=0.55;
+    if(C.legR.ankle)C.legR.ankle.rotation.x=rising?0.6:0.25;
+    C.armL.sh.rotation.z=0.95;C.armR.sh.rotation.z=-0.95;
+    C.armL.sh.rotation.x=-0.6-tuck*0.4;C.armR.sh.rotation.x=-0.6-tuck*0.4;
+    C.armL.el.rotation.x=-0.5;C.armR.el.rotation.x=-0.5;
+    C.torso.rotation.x=0.14+C.leanX;
+    C.head.rotation.x=-0.08;
+  }
+  /* miękkie lądowanie: ugięcie kolan i opadnięcie bioder ze sprężyną */
+  if(C.landT>0&&C.body.grounded&&!C.action){
+    const k=Math.sin(C.landT*Math.PI);
+    C.hips.position.y-=k*0.13;
+    C.legL.knee.rotation.x+=k*0.75;C.legR.knee.rotation.x+=k*0.75;
+    C.legL.hip.rotation.x-=k*0.45;C.legR.hip.rotation.x-=k*0.45;
+    if(C.legL.ankle)C.legL.ankle.rotation.x-=k*0.4;
+    if(C.legR.ankle)C.legR.ankle.rotation.x-=k*0.4;
+    C.torso.rotation.x+=k*0.28;
+    C.armL.sh.rotation.x-=k*0.5;C.armR.sh.rotation.x-=k*0.5;
+  }
+  /* włosy: sprężyny pasm reagują na prędkość, skręt i bounce */
+  if(C.hairStrands.length){
+    const back=clamp(sp*0.045,0,0.5)+(C.body.grounded?0:clamp(-C.body.vy*0.03,-0.3,0.45));
+    for(const s of C.hairStrands){
+      const targetX=s.restX+back+Math.sin(t*2.1+s.phase)*0.03*(1+sp*0.25);
+      const targetZ=s.restZ+C.leanZ*1.4+Math.cos(t*1.7+s.phase)*0.025;
+      s.vx+=((targetX-s.pivot.rotation.x)*42-s.vx*7.5)*dt;
+      s.vz+=((targetZ-s.pivot.rotation.z)*42-s.vz*7.5)*dt;
+      s.pivot.rotation.x+=s.vx*dt;
+      s.pivot.rotation.z+=s.vz*dt;
+    }
   }
   C.root.position.set(C.body.x,C.body.y,C.body.z);
   C.root.rotation.y=C.heading;
+  /* cień kontaktowy pod postacią */
+  if(C.contactShadow){
+    const gy=groundY(C.body.x,C.body.z);
+    const hgt=Math.max(0,C.body.y-gy);
+    C.contactShadow.visible=C.root.visible;
+    C.contactShadow.position.set(C.body.x,gy+0.02,C.body.z);
+    const sc=clamp(1-hgt*0.16,0.45,1.05);
+    C.contactShadow.scale.set(sc,sc,1);
+    C.contactShadow.material.opacity=0.30*sc;
+  }
 }
 
 /* ---------- ŚWIAT 3D ---------- */
@@ -1158,7 +1480,7 @@ function buildCharacters(){
   for(const who of["piotrek","julia","basia","oliwia","maja"]){
     const c=buildCharacter(who);
     applyOutfit3D(c,NPC_OUTFIT[who]);
-    if(who!=="piotrek")applyMakeup3D(c,who==="basia"?"natural":"stage");
+    if(who!=="piotrek")applyMakeup3D(c,"natural"); /* makijaż jak na ich zdjęciach */
     c.root.visible=false;scene.add(c.root);npcs[who]=c;
   }
   cat=buildCat();scene.add(cat.group);
@@ -1774,3 +2096,6 @@ Object.assign(window.G3D,{
   },
   burstAtPlayer(color,count){burst(player.body.x,1.6,player.body.z,color||0xff8fab,count||14);},
 });
+
+/* start dopiero po wszystkich deklaracjach (tekstury, materiały) */
+boot3D();

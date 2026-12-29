@@ -405,7 +405,18 @@ function collectPay(){
     ["nadia","julia. ja? kosmetyki? ...dobra, może trochę."]]);
 }
 function talkNPC(who){
-  if(S.talkedToday[who]){toast(CHARS[who].name+": już gadałyśmy dziś, ale miło że wpadłaś");need("spoleczne",5);return;}
+  if(S.talkedToday[who]){
+    /* ponowna rozmowa: silnik czatu, bez powtórek, z pamięcią tematów */
+    need("spoleczne",8);
+    if(window.ChatEngine){
+      S.phone=S.phone||{};S.phone.dmMemory=S.phone.dmMemory||{};
+      const mem=S.phone.dmMemory[who]=S.phone.dmMemory[who]||{};
+      const opener=ChatEngine.initiative(who);
+      const res=ChatEngine.reply(who,"ej, co tam",mem,{loc:S.loc});
+      say([[who,opener]].concat(res.messages.slice(0,2).map(m=>[who,m])),
+        ()=>{addRel(who,2);need("nastroj",4);});
+    }else toast(CHARS[who].name+": już gadałyśmy dziś, ale miło że wpadłaś");
+    return;}
   S.talkedToday[who]=1;advance(25);need("spoleczne",16);
   const low=S.needs.nastroj<35;
   const D={

@@ -1,4 +1,4 @@
-# Nadia: Rytm Miasta 💃 — v6: PRAWDZIWE 3D + smartfon
+# Nadia: Rytm Miasta 💃 — v6.3: postacie 1:1 z Instagrama + realistyczne DM-y
 
 **Trójwymiarowy symulator życia** Nadii — instruktorki hip-hopu z **Artii**
 w Warszawie. W v6 postacie i świat są **prawdziwie trójwymiarowe**
@@ -24,10 +24,29 @@ Gra działa w przeglądarce: **https://piotrwastag092-art.github.io/nadia-rytm-m
   odcieniem u Nadii, rude u Basi, kok Oliwii, loki Mai), ubrania warstwami —
   Nadia domyślnie zielony top „09” ze zdjęcia, Piotrek garnitur + czerwony krawat
 - **Garderoba**: 13 stylizacji przebiera model 3D naprawdę (sukienki, płaszcz,
-  hoodie, strój sceniczny…), makijaż zmienia usta/kreskę/rumieniec modelu
-- **Animacje proceduralne**: chodzenie/bieganie (cykl nóg i rąk, kołysanie
-  bioder), idle, taniec hip-hop, sprzątanie z odkurzaczem, gotowanie,
-  prysznic, makijaż, siedzenie, sen, machanie, gesty rozmowy
+  hoodie, strój sceniczny…), makijaż zmienia usta/kreskę modelu
+- **Wygląd 1:1 z Instagrama** (v6.3), zero sztucznych dodatków: Nadia bardzo
+  jasna karnacja, długie proste ciemne włosy z rudawym odcieniem i przedziałkiem
+  na środku, mocna kreska, głęboka czerwona szminka, złote koła, warstwowe
+  naszyjniki z owalnym medalionem, cienkie bransoletki, piercing pępka,
+  ciemnozielony halter „09” z białym wykończeniem, czarne szerokie spodnie,
+  białe sneakersy; Piotrek szczupły, krótkie ciemne włosy, kolczyk, garnitur
+  z czerwonym krawatem; Julia długie falowane jasnobrązowe włosy, brązowy top
+  i białe spodenki; Basia miedzianorude fale i piegi, czerń z podwiniętymi
+  rękawami; Oliwia wysoki kok, czarny strój treningowy i koszula w pasie;
+  Maja bardzo długie bujne loki, złote koła, moro na białym długim rękawie
+  i szerokie jasne jeansy. Matowa skóra, naturalne oczy i proporcje
+- **Ciało o naturalnych proporcjach** (v6.2): biodra, talia, klatka, barki,
+  mięśnie ramion i ud, łydki, dłonie z palcami i kciukiem, stopy z kostką,
+  twarz z powiekami, rzęsami i mruganiem, objętościowe pasma włosów
+  na sprężynach (Nadia: włosy do pasa), ubrania z grubością, ściągaczami,
+  mankietami, klapami marynarki i biżuterią 3D
+- **Naturalny ruch** (v6.2): cykl chodu/biegu z fazą podporu i wymachu,
+  długość kroku dopasowana do prędkości (stopy bez ślizgania), przetaczanie
+  stopy pięta→palce, roll/yaw miednicy, barki przeciwnie, bounce, pochylenie
+  z bezwładności i skrętu, miękkie lądowanie po skoku, idle z przenoszeniem
+  ciężaru i poprawianiem włosów, taniec z izolacjami klatki i bioder,
+  cienie kontaktowe
 - **Fizyka**: przyspieszenie i tarcie, grawitacja i skok, kolizje AABB
   z meblami/ścianami/budynkami (ślizganie się po ścianach), popychane
   pudełka i piłki, drzwi otwierane przy graczu, łukowy most nad Wisłą
@@ -69,6 +88,17 @@ Gra działa w przeglądarce: **https://piotrwastag092-art.github.io/nadia-rytm-m
   (tapeta, dźwięk, bateria — ładowanie ładowarką w salonie)
 - **Powiadomienia co jakiś czas**: Instagram, Snapchat, wiadomości,
   Żappka, bank, kalendarz, TikTok — wysuwany baner, dźwięk i wibracja
+- **Realistyczne DM-y** (v6.3, `chat-engine.js`): silnik rozmów z bankiem
+  222 fraz w 25 tematach (praca w Artii, taniec, makijaż, jedzenie, pogoda,
+  Warszawa, plany, żarty, wsparcie, weekend, zakupy, zdrowie, relacje…)
+  i generowaniem kombinatorycznym, więc odpowiedzi się nie powtarzają.
+  Postacie rozpoznają intencję i temat wiadomości, miejsce i godzinę,
+  pamiętają poprzednie tematy i ustalenia, dopytują i nawiązują do rozmowy.
+  Style: Nadia krótko, seriami, małymi literami i zaczepnie; Piotrek spokojny
+  i żartobliwy, wspiera i przeprasza za ciszę; Julia organizacyjnie o grafiku;
+  Basia, Oliwia i Maja każda po swojemu. Wskaźnik pisania, „wyświetlono”,
+  reakcje sercem, opóźnienia zależne od długości, czasem literówka z poprawką.
+  Umówione spotkanie trafia do kalendarza, wsparcie podnosi nastrój i relację
 
 ## Systemy symulatora (z v5)
 
