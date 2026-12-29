@@ -1,12 +1,12 @@
 "use strict";
-/* Nadia: Rytm Miasta v5 — fotorealistyczny symulator życia
-   Sceniczny life-sim: fotorealistyczne tła i postacie jak ze zdjęć.
-   Czysty HTML/CSS/JS + assets/*.webp. Gotowa na GitHub Pages. */
+/* Nadia: Rytm Miasta v6 — PRAWDZIWE 3D (Three.js, game3d.js + sim-core.js).
+   Systemy symulatora z v5 + trójwymiarowy świat z fizyką ruchu.
+   Gotowa na GitHub Pages. */
 const $=id=>document.getElementById(id);
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const rnd=(a,b)=>a+Math.random()*(b-a);
 const pick=a=>a[Math.floor(Math.random()*a.length)];
-const SAVE_KEY="nadia-rytm-miasta-v5", OLD_KEY="nadia-rytm-miasta-v4", OLDER_KEY="nadia-rytm-miasta-v1";
+const SAVE_KEY="nadia-rytm-miasta-v6", OLD_KEY="nadia-rytm-miasta-v5", OLDER_KEY="nadia-rytm-miasta-v4", OLDEST_KEY="nadia-rytm-miasta-v1";
 
 const CHARS={
   nadia:{name:"nadia",img:"assets/nadia.webp"},
@@ -104,14 +104,17 @@ function defaultState(){return{
   owned:[],ach:[],catFed:0,classes:0,showDone:false,freeMode:false,
   fridge:2,rentDue:7,muted:false,metToday:{},talkedToday:{},outfit:"09",ownedOutfits:["09","pink","white","home"],cleanliness:45,posX:62,
   stats:{earned:0,spent:0,notes:0,days:1},
+  phone:{battery:87,posts:[],gallery:[],snaps:[],notifs:[],streaks:{piotrek:12,julia:8,basia:21,oliwia:5,maja:3},zappsy:1658,wallpaper:"assets/nadia.webp",searches:[],liked:{},dmExtra:{}},
 };}
 let S=defaultState();
 function save(){try{localStorage.setItem(SAVE_KEY,JSON.stringify(S));}catch(e){}}
 function load(){
   try{const raw=localStorage.getItem(SAVE_KEY);if(raw){S=Object.assign(defaultState(),JSON.parse(raw));return true;}}catch(e){}
-  try{const v4=localStorage.getItem(OLD_KEY);if(v4){S=Object.assign(defaultState(),JSON.parse(v4));
-    toastLater="zapis wczytany. teraz jestem interaktywna, patrz na to.";return true;}}catch(e){}
-  try{const old=localStorage.getItem(OLDER_KEY);if(old){const o=JSON.parse(old);
+  try{const v5=localStorage.getItem(OLD_KEY);if(v5){S=Object.assign(defaultState(),JSON.parse(v5));
+    toastLater="zapis wczytany. teraz jestem w 3d, patrz na to.";return true;}}catch(e){}
+  try{const v4=localStorage.getItem(OLDER_KEY);if(v4){S=Object.assign(defaultState(),JSON.parse(v4));
+    toastLater="zapis wczytany. teraz jestem w 3d, patrz na to.";return true;}}catch(e){}
+  try{const old=localStorage.getItem(OLDEST_KEY);if(old){const o=JSON.parse(old);
     S.day=o.day||1;S.money=(o.money!=null?o.money:350);
     if(o.needs)S.needs=Object.assign(S.needs,o.needs);
     else if(o.energy!=null)S.needs.energia=o.energy;
@@ -158,6 +161,8 @@ function unlock(id){if(S.ach.includes(id))return;S.ach.push(id);
 let curChar="nadia",curChar2=null;
 function setScene(loc,char,char2){
   S.loc=loc;curChar=char||"nadia";curChar2=char2||null;
+  if(window.G3D&&window.G3D.ready){window.G3D.setLocation(loc,char2);
+    applyLight();renderHUD();renderActions();renderMess();return;}
   const bg=$("bg");bg.style.opacity=0;
   setTimeout(()=>{bg.src=LOCS[loc].bg;bg.onload=()=>bg.style.opacity=1;setTimeout(()=>bg.style.opacity=1,350);},180);
   const c1=$("charImg");c1.src=charImgSrc(curChar);c1.style.opacity=1;
@@ -167,6 +172,7 @@ function setScene(loc,char,char2){
   applyLight();renderHUD();renderActions();
 }
 function applyLight(){
+  if(window.G3D&&window.G3D.ready)window.G3D.setTimeWeather(S.minutes,S.weather);
   const h=S.minutes/60;let tint="transparent",bright=1;
   if(h<5||h>=22){tint="rgba(8,10,40,.52)";bright=.72;}
   else if(h<7.5){tint="rgba(255,150,90,.18)";bright=.92;}
@@ -213,7 +219,9 @@ function nextLine(){
   if(!dlgQueue.length){$("dialog").classList.add("hidden");renderActions();
     const d=dlgDone;dlgDone=null;if(d)d();return;}
   const [who,text,choices]=dlgQueue.shift();
-  if(CHARS[who]){curChar=who;$("charImg").src=charImgSrc(who);gestureTalk();}
+  if(CHARS[who]){curChar=who;$("charImg").src=charImgSrc(who);gestureTalk();
+    const dp=$("dlgPortrait");if(dp)dp.src=charImgSrc(who);
+    if(window.G3D&&window.G3D.ready)window.G3D.talk(who);}
   $("dlgName").textContent=CHARS[who]?CHARS[who].name:who;
   $("dlgText").textContent=text;
   const box=$("dlgChoices");box.innerHTML="";
@@ -516,6 +524,7 @@ function openMakeup(){
 }
 function setLook(id){S.look=id;advance(20);need("nastroj",10);S.skills.makijaz+=1;
   if(!S.looksTried.includes(id)){S.looksTried.push(id);if(S.looksTried.length>=4)unlock("look");}
+  if(window.G3D&&window.G3D.ready)window.G3D.setMakeup(id);
   toast("look gotowy. wyglądam... no. wyglądam.");sfx.good();openMakeup();save();}
 function makeupClient(){
   advance(45);const pay=Math.round(80+S.skills.makijaz*2+rnd(0,40));
@@ -681,19 +690,21 @@ function sleep(){
 function openHelp(){
   openModal("❓ jak grać",`
     <p>ej, to proste:</p>
-    <div class="row"><span>🚶 ruch</span><span class="small">kliknij miejsce albo obiekt — pójdę tam. strzałki ← → też działają</span></div>
+    <div class="row"><span>🚶 ruch 3d</span><span class="small">WASD / strzałki + przeciągnij myszą kamerę. Shift = bieg, Spacja = skok, E = akcja przy obiekcie. na telefonie joystick</span></div>
+    <div class="row"><span>🌆 świat</span><span class="small">chodź po mieszkaniu, artii i mieście pieszo — drzwi i mapa przenoszą dalej. tramwaj jeździ, wisła płynie, dzień zmienia się w noc</span></div>
     <div class="row"><span>🧹 sprzątanie</span><span class="small">bałagan widać w mieszkaniu i narasta. sprzątaj, a zniknie na twoich oczach</span></div>
     <div class="row"><span>👗 garderoba</span><span class="small">13 stylizacji jak z mojego instagrama i więcej</span></div>
     <div class="row"><span>🗺️ mapa</span><span class="small">warszawa z lotu ptaka — piny, trasa, filtry, zoom</span></div>
     <div class="row"><span>💃 artia</span><span class="small">prowadź zajęcia (gra rytmiczna), zarabiaj, awansuj</span></div>
     <div class="row"><span>💄 makijaż</span><span class="small">looki na moim portrecie + klientki</span></div>
-    <div class="row"><span>📱 telefon</span><span class="small">wiadomości, social media, bank, relacje</span></div>
+    <div class="row"><span>📱 telefon (P)</span><span class="small">prawdziwy smartfon: instagram, snapchat z aparatem 3d, google, wiadomości, połączenia, galeria, mapy, muzyka, bank, żappka i powiadomienia</span></div>
     <div class="row"><span>❤️ ludzie</span><span class="small">julia, basia, oliwia, maja i piotrek — szukaj ich na mapie</span></div>
     <div class="row"><span>🌟 cel</span><span class="small">wielki pokaz dnia 7 i 2500 zł na paryż</span></div>
     <div class="row"><span>😴 sen</span><span class="small">sypialnia → śpij. potrzeby spadają, dbaj o mnie</span></div>`);
 }
 function startGame(cont){
   if(cont)load();else{S=defaultState();}
+  if(window.G3D)window.G3D.start();
   $("start").classList.add("hidden");
   ["hud","needs"].forEach(id=>$(id).classList.remove("hidden"));
   setScene(S.loc||"home","nadia",npcAt(S.loc||"home"));
@@ -712,7 +723,7 @@ $("btnHelp").onclick=()=>{sfx.click();openHelp();};
 $("btnSound").onclick=()=>{S.muted=!S.muted;$("btnSound").textContent=S.muted?"🔇":"🔊";save();};
 (function init(){
   let has=false;
-  try{has=!!(localStorage.getItem(SAVE_KEY)||localStorage.getItem(OLD_KEY));}catch(e){}
+  try{has=!!(localStorage.getItem(SAVE_KEY)||localStorage.getItem(OLD_KEY)||localStorage.getItem(OLDER_KEY));}catch(e){}
   if(has)$("btnContinue").classList.remove("hidden");
   /* lazy preload głównych teł */
   ["loc-home","loc-artia","loc-street","loc-cafe"].forEach(n=>{const i=new Image();i.src="assets/"+n+".webp";});
@@ -753,6 +764,7 @@ function moveNadiaTo(x,cb){
   moveAnim=requestAnimationFrame(step);
 }
 function bubble(text,ms){
+  if(window.G3D&&window.G3D.ready){window.G3D.bubble(text,ms);return;}
   const b=$("bubble");b.textContent=text;b.style.left=nadiaX+"%";b.style.bottom="78%";
   b.classList.remove("hidden");clearTimeout(b._t);
   b._t=setTimeout(()=>b.classList.add("hidden"),ms||2600);
@@ -768,11 +780,13 @@ function fx(icons,x,count,drop){
   }
 }
 function animateAct(kind,icons,x){
+  if(window.G3D&&window.G3D.ready)window.G3D.playAction(kind);
   const c=$("charImg");c.classList.add("act-"+kind);
   fx(icons,x!=null?x:nadiaX,12,kind==="shower");
   setTimeout(()=>c.classList.remove("act-"+kind),2600);
 }
 function gestureTalk(){
+  if(window.G3D&&window.G3D.ready)window.G3D.playAction("talk",1.4);
   const c=$("charImg");c.classList.add("act-talk");
   setTimeout(()=>c.classList.remove("act-talk"),1400);
 }
@@ -797,8 +811,10 @@ function renderMess(){
   const layer=$("messLayer");if(!layer)return;
   const inHome=HOME_LOCS.includes(S.loc);
   const bar=$("cleanBar");
-  if(!inHome){layer.innerHTML="";bar.classList.add("hidden");return;}
+  if(!inHome){layer.innerHTML="";bar.classList.add("hidden");
+    if(window.G3D&&window.G3D.ready)window.G3D.setMess(S.cleanliness==null?45:S.cleanliness);return;}
   const clean=S.cleanliness==null?45:S.cleanliness;
+  if(window.G3D&&window.G3D.ready)window.G3D.setMess(clean);
   bar.classList.remove("hidden");
   $("cleanFill").style.width=clean+"%";$("cleanVal").textContent=Math.round(clean)+"%";
   const n=Math.round((100-clean)/10);
@@ -809,6 +825,15 @@ function renderMess(){
 }
 function performClean(){
   if((S.cleanliness||0)>=97){bubble("czysto jest. serio, aż dziwnie ✨");toast("mieszkanie lśni. nie ma co sprzątać.");return;}
+  if(window.G3D&&window.G3D.ready){
+    bubble("dobra. sprzątamy. nie marudzić 🧹");
+    window.G3D.cleanSequence(
+      v=>{S.cleanliness=v;$("cleanFill").style.width=v+"%";$("cleanVal").textContent=Math.round(v)+"%";},
+      ()=>{S.cleanliness=100;advance(45);need("nastroj",12);need("higiena",10);need("energia",-8);
+        renderMess();bubble("czysto! aż pachnie sukcesem ✨");
+        say([["nadia","posprzątane. widać różnicę, co? ja widzę."]]);save();});
+    return;
+  }
   const spots=[22,42,62,82];let i=0;
   bubble("dobra. sprzątamy. nie marudzić 🧹");
   function next(){
@@ -914,6 +939,7 @@ document.addEventListener("DOMContentLoaded",()=>{
 document.addEventListener("keydown",e=>{
   if(R||!$("modalWrap").classList.contains("hidden"))return;
   if(!$("start").classList.contains("hidden"))return;
+  if(window.G3D&&window.G3D.ready)return; /* ruch 3d: WASD/strzałki w game3d.js */
   if(e.code==="ArrowLeft"&&$("rhythm").classList.contains("hidden")){e.preventDefault();moveNadiaTo(nadiaX-12);}
   if(e.code==="ArrowRight"&&$("rhythm").classList.contains("hidden")){e.preventDefault();moveNadiaTo(nadiaX+12);}
 });
@@ -940,6 +966,7 @@ function equipOutfit(id){
   }
   S.outfit=id;advance(10);need("nastroj",10);
   if(curChar==="nadia")$("charImg").src=o.img;
+  if(window.G3D&&window.G3D.ready)window.G3D.setOutfit(id);
   bubble("no i jak wyglądam? 💅");
   fx(["✨","💖","👗"],nadiaX,12);
   openWardrobe();save();
@@ -1007,3 +1034,16 @@ closeModal=function(){$("modal").classList.remove("wide");_closeModal();};
 document.addEventListener("DOMContentLoaded",()=>{
   const bw=$("btnWardrobe");if(bw)bw.onclick=()=>{sfx.click();openWardrobe();};
 });
+
+/* ===== v6: most systemów dla game3d.js ===== */
+window.NADIA={
+  get S(){return S;}, LOCS, CHARS, OUTFITS, LOOKS,
+  travel, talkNPC, doHotspot, npcAt, renderActions, renderHUD, renderMess,
+  openMap, openWardrobe, openMakeup, openPhone, openShop, performClean, saveParis,
+  bubble, toast, say, save, advance, need, sfx, pick, clamp,
+  get dialogOpen(){return !$("dialog").classList.contains("hidden");},
+  get modalOpen(){return !$("modalWrap").classList.contains("hidden");},
+  get rhythmOpen(){return !$("rhythm").classList.contains("hidden");},
+  get started(){return $("start").classList.contains("hidden");},
+  setLocWalk(loc){ if(S.loc===loc)return; S.loc=loc; renderHUD(); renderActions(); renderMess(); save(); },
+};

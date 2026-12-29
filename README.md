@@ -1,69 +1,94 @@
-# Nadia: Rytm Miasta 💃 — v5: interaktywna Nadia
+# Nadia: Rytm Miasta 💃 — v6: PRAWDZIWE 3D + smartfon
 
-**Fotorealistyczny symulator życia** Nadii — instruktorki hip-hopu z **Artii**
-w Warszawie. W v5 Nadia jest **interaktywna**: chodzi po scenie, wykonuje
-akcje z animacją i widocznym efektem, a świat i postacie wyglądają jak
-ze zdjęć.
+**Trójwymiarowy symulator życia** Nadii — instruktorki hip-hopu z **Artii**
+w Warszawie. W v6 postacie i świat są **prawdziwie trójwymiarowe**
+(Three.js/WebGL), z fizyką ruchu, a Nadia ma **prawdziwy smartfon**
+z aplikacjami i powiadomieniami.
 
 Gra działa w przeglądarce: **https://piotrwastag092-art.github.io/nadia-rytm-miasta/**
 
-## Interaktywna Nadia
+## Sterowanie
 
-- **Ruch**: kliknij miejsce na scenie albo strzałki ← → — Nadia idzie tam
-  z animacją chodzenia, cieniem i odwracaniem się w stronę ruchu; NPC też
-  wędrują po scenie
-- **Hotspoty**: podświetlone obiekty (kanapa, łóżko, lodówka, prysznic,
-  toaletka, szafa, lustro w Artii, ekspres w kawiarni…) — kliknięcie =
-  Nadia podchodzi i działa
-- **Sprzątanie z efektem**: bałagan (ubrania, talerze, pudełka) widać
-  w mieszkaniu i narasta z czasem; przy sprzątaniu Nadia chodzi po pokoju,
-  rzeczy znikają stopniowo, pasek czystości rośnie, na koniec błysk
-- **Akcje z animacją**: gotowanie (para), prysznic/kąpiel (krople),
-  makijaż, taniec, sen (Zzz), kot (serca), kawa, rozmowy z gestami
-  i dymkami w stylu Nadii
+- **WASD / strzałki** — chodzenie (postać obraca się w stronę ruchu)
+- **mysz (przeciągnij)** — kamera trzecioosobowa, **kółko** — zoom
+- **Shift** — bieg, **Spacja** — skok (grawitacja!)
+- **E** — akcja przy obiekcie/osobie (podpowiedź na ekranie)
+- **F** — taniec, **C** — machanie, **P** — telefon
+- **telefon/tablet**: wirtualny joystick, przyciski skoku/biegu/akcji,
+  kamera przeciąganiem palcem
 
-## Garderoba — 13 stylizacji
+## Postacie 3D i fizyka
 
-Jak z Instagrama Nadii i w jej stylu: zielony top „09” (domyślny, jak
-ze zdjęcia), różowy crop + jasne jeansy, biały top + czarne spodnie,
-czarny top + moro, jasna kurtka podróżna, oversize hoodie + cargo,
-jeansowa kurtka, komplet treningowy, domowy look, beżowy płaszcz,
-czerwona sukienka, czarna sukienka ze złotem i strój sceniczny
-z cekinami. Część do kupienia, wybór zapisuje się i zmienia postać
-w scenie.
+- Nadia, Piotrek, Julia, Basia, Oliwia i Maja jako artykułowane modele 3D:
+  głowa z rysami (oczy, kreska, brwi, usta), włosy (długie ciemne z rudawym
+  odcieniem u Nadii, rude u Basi, kok Oliwii, loki Mai), ubrania warstwami —
+  Nadia domyślnie zielony top „09” ze zdjęcia, Piotrek garnitur + czerwony krawat
+- **Garderoba**: 13 stylizacji przebiera model 3D naprawdę (sukienki, płaszcz,
+  hoodie, strój sceniczny…), makijaż zmienia usta/kreskę/rumieniec modelu
+- **Animacje proceduralne**: chodzenie/bieganie (cykl nóg i rąk, kołysanie
+  bioder), idle, taniec hip-hop, sprzątanie z odkurzaczem, gotowanie,
+  prysznic, makijaż, siedzenie, sen, machanie, gesty rozmowy
+- **Fizyka**: przyspieszenie i tarcie, grawitacja i skok, kolizje AABB
+  z meblami/ścianami/budynkami (ślizganie się po ścianach), popychane
+  pudełka i piłki, drzwi otwierane przy graczu, łukowy most nad Wisłą
+- **Sprzątanie z efektem**: bałagan to obiekty 3D w mieszkaniu; Nadia chodzi
+  do każdego i sprząta, rzeczy znikają, pasek czystości rośnie
+- NPC chodzą po swoich trasach, reagują na gracza, kot Puszek wędruje po domu
 
-## Mapa Warszawy
+## Świat 3D
 
-Fotorealistyczna Warszawa z lotu ptaka (Wisła, mosty, dzielnice),
-piny 28 lokacji z ikonami i znacznikami postaci, animowana trasa,
-filtry (praca / jedzenie / zakupy / relaks / dom), zoom i przeciąganie,
-podróż pieszo / metrem / taxi / rowerem z czasem i kosztem.
+- **Mieszkanie** (salon, kuchnia, sypialnia, łazienka, studio makijażu)
+  z meblami 3D i plakatami ze zdjęciami
+- **Artia**: sala z lustrami, świecący neon ARTIA, parkiet, recepcja, szatnia
+- **Miasto**: ulice, budynki z oknami i szyldami, jeżdżący tramwaj, drzewa
+  i latarnie (instancing), kawiarnia, restauracja, sklep, galeria, kino,
+  siłownia, teatr ze sceną, Stare Miasto, osiedle, dworzec z pociągiem,
+  park z fontanną, Łazienki z Pałacem na Wodzie i pawiem
+- **Wisła**: bulwary, most, plaża; **metro**: peron z pociągiem i wagon;
+  **biurowiec**: recepcja ochrony Piotrka; **Paryż**: wieża Eiffla
+- Cykl dzień/noc (słońce, księżyc, gwiazdy, zapalone latarnie i neon),
+  pogoda (deszcz/śnieg), mgła, cienie, minimapa, mapa Warszawy z pinami
 
-## Świat i symulator
+## Prawdziwy smartfon 📱
 
-- **28 lokacji**: mieszkanie (5 pomieszczeń), Artia (sala, recepcja,
-  szatnia), centrum, Stare Miasto, bulwary, most, plaża, park, Łazienki,
-  kawiarnia, restauracja, sklep, galeria, kino, siłownia, teatr, osiedle,
-  biurowiec (dyżury Piotrka), metro, dworzec i Paryż (cel: 2500 zł)
-- **Potrzeby, rutyna, czystość mieszkania, kot Puszek, czynsz**
-- **Praca**: zajęcia hip-hop (gra rytmiczna), próby, warsztaty, 6 rang,
-  wypłaty, umiejętności, fabuła wielkiego pokazu dnia 7
-- **Makijaż** na fotorealistycznym portrecie + klientki
-- **Telefon**: wiadomości w stylu Nadii, social media, bank, relacje,
-  statystyki i osiągnięcia
-- **Postacie**: Nadia, Piotrek, Julia, Basia, Oliwia i Maja —
-  fotorealistyczne, z harmonogramem; dialogi krótkie, małymi literami,
-  bezpośrednio i z humorem (kwestie oryginalne)
-- Zapis w `localStorage` z migracją zapisu v4; mysz / dotyk / klawiatura
+- Ekran blokady (tapeta z Nadią, zegar, powiadomienia), ekran główny
+  z widgetem pogody i siatką aplikacji o realistycznych ikonach,
+  pasek statusu (godzina gry, bateria, zasięg), lista powiadomień
+  po kliknięciu paska statusu
+- **Instagram**: profil @szwxnder, feed przyjaciółek, stories, lajki
+  i komentarze, DM-y w stylu Nadii, publikowanie zdjęć ze sceny 3D
+  jako post/story — lajki, komentarze i obserwujący przychodzą z czasem
+- **Snapchat**: aparat z podglądem sceny 3D, filtry (serca/neon/vintage/mono),
+  napisy, story, snapy od ekipy, streaki 🔥
+- **Przeglądarka Google**: wyszukiwarka z wynikami o świecie gry i historią
+- **Aparat/Galeria**: zdjęcia sceny 3D, publikowanie na Instagram/Snapchat
+- **Wiadomości/Telefon**: rozmowy w stylu Nadii, połączenia głosowe
+  (Piotrek dzwoni czasem sam), **Mapy** z nawigacją, **Muzyka** z utworami
+  do tańca, **Bank** (saldo, przelewy, cel Paryż), **Kalendarz**,
+  **Żappka** (żappsy i nagrody), **TikTok**, zegar, notatki, ustawienia
+  (tapeta, dźwięk, bateria — ładowanie ładowarką w salonie)
+- **Powiadomienia co jakiś czas**: Instagram, Snapchat, wiadomości,
+  Żappka, bank, kalendarz, TikTok — wysuwany baner, dźwięk i wibracja
+
+## Systemy symulatora (z v5)
+
+Potrzeby, rutyna, praca w Artii + gra rytmiczna, kariera 6 rang, finanse
+i czynsz, fabuła wielkiego pokazu dnia 7, cel Paryż 2500 zł, relacje,
+osiągnięcia, zapis w `localStorage` z migracją zapisu v5/v4.
 
 ## Technicznie
 
-Czysty HTML/CSS/JS (`index.html`, `style.css`, `game.js`) + grafiki
-`assets/*.webp` (generowane, fotorealistyczne; żadnych prawdziwych
-fotografii w repozytorium). Bez build stepu — GitHub Pages serwuje
-bezpośrednio z gałęzi `main`.
+- `index.html` + `style.css` — HUD, dialogi z portretami, telefon
+- `game.js` — systemy symulatora i dialogi w stylu Nadii
+- `game3d.js` — silnik 3D (Three.js 0.160 z CDN przez importmap)
+- `sim-core.js` — fizyka ruchu/kolizji i garderoba 3D (czysty JS, testowalny)
+- `phone.js` — smartfon z aplikacjami i powiadomieniami
+- `assets/*.webp` — fotorealistyczne grafiki (plakaty, portrety, miniatury);
+  żadnych prawdziwych fotografii w repozytorium
+- `tests/smoke.mjs` — testy fizyki (`node tests/smoke.mjs`)
+- Bez build stepu — GitHub Pages serwuje z gałęzi `main`;
+  jakość grafiki dopasowuje się automatycznie do wydajności
 
 ## TODO
 
-- Więcej animacji postaci i scen z przyjaciółkami
 - Zgoda Nadii i przyjaciółek przed szerszą promocją gry

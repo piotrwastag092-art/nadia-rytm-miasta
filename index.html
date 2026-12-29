@@ -3,13 +3,36 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>Nadia: Rytm Miasta — symulator życia</title>
-<meta name="description" content="Fotorealistyczny symulator życia Nadii — instruktorki hip-hopu z Artii w Warszawie.">
+<title>Nadia: Rytm Miasta 3D — symulator życia</title>
+<meta name="description" content="Trójwymiarowy symulator życia Nadii — instruktorki hip-hopu z Artii w Warszawie. Prawdziwe 3D, fizyka ruchu, miasto, praca, makijaż i garderoba.">
 <link rel="stylesheet" href="style.css">
+<script type="importmap">
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}
+</script>
 </head>
 <body>
 <div id="app">
-  <div id="scene">
+  <!-- ŚWIAT 3D -->
+  <div id="gl"></div>
+  <div id="vignette3d"></div>
+  <canvas id="minimap" width="150" height="150" class="hidden"></canvas>
+  <div id="prompt" class="hidden"><b>E</b><span id="promptText"></span></div>
+  <div id="bubble3d" class="hidden"></div>
+  <div id="cleanBar" class="hidden"><span>🧹 czystość</span><div class="bar"><div id="cleanFill"></div></div><b id="cleanVal"></b></div>
+  <div id="loading" class="hidden"><div class="spin"></div><p>buduję warszawę 3d…</p></div>
+
+  <!-- sterowanie mobilne -->
+  <div id="touchUI" class="hidden">
+    <div id="joyBase"><div id="joyKnob"></div></div>
+    <div id="touchBtns">
+      <button id="btnJump" title="skok">⬆</button>
+      <button id="btnRun" title="bieg">🏃</button>
+      <button id="btnInteract" title="akcja">E</button>
+    </div>
+  </div>
+
+  <!-- warstwa v5 (ukryta, zgodność systemów) -->
+  <div id="scene" class="legacy">
     <img id="bg" alt="">
     <div id="tint"></div>
     <div id="weatherFx"></div>
@@ -21,7 +44,6 @@
     <img id="charImg2" alt="" class="hidden">
     <div id="fxLayer"></div>
     <div id="bubble" class="hidden"></div>
-    <div id="cleanBar" class="hidden"><span>🧹 czystość</span><div class="bar"><div id="cleanFill"></div></div><b id="cleanVal"></b></div>
     <div id="vignette"></div>
   </div>
 
@@ -48,10 +70,13 @@
   <aside id="needs" class="hidden"></aside>
 
   <section id="dialog" class="hidden">
-    <div id="dlgName">nadia</div>
-    <p id="dlgText"></p>
-    <div id="dlgChoices"></div>
-    <button id="dlgNext">dalej ▸</button>
+    <div id="dlgPortraitWrap"><img id="dlgPortrait" alt=""></div>
+    <div id="dlgMain">
+      <div id="dlgName">nadia</div>
+      <p id="dlgText"></p>
+      <div id="dlgChoices"></div>
+      <button id="dlgNext">dalej ▸</button>
+    </div>
   </section>
 
   <nav id="actions" class="hidden"></nav>
@@ -77,19 +102,35 @@
     <p class="rHint">strzałki / DFJK / dotykaj torów</p>
   </div>
 
+
+  <!-- PRAWDZIWY SMARTFON -->
+  <div id="notifBanner" class="hidden"></div>
+  <div id="phoneWrap" class="hidden">
+    <div id="phone">
+      <div id="phoneNotch"></div>
+      <div id="phoneStatus"></div>
+      <div id="phoneScreen"></div>
+      <div id="phoneShade" class="hidden"></div>
+      <button id="phoneHomeBar" title="ekran główny"></button>
+    </div>
+    <button id="phoneClose" title="schowaj telefon">✕ schowaj</button>
+  </div>
+
   <div id="start">
     <img id="startBg" src="assets/scene-nadia-piotrek.webp" alt="">
     <div id="startShade"></div>
     <div id="startBox">
       <h1>nadia</h1>
-      <p class="sub">rytm miasta — symulator życia</p>
-      <p class="desc">ej. to ja, nadia. uczę dzieciaki hip-hopu w artii, mieszkam w warszawie i za 7 dni mam wielki pokaz. pomożesz mi ogarnąć życie, czy znowu wszystko na ostatnią chwilę?</p>
+      <p class="sub">rytm miasta 3d — symulator życia</p>
+      <p class="desc">ej. to ja, nadia. uczę dzieciaki hip-hopu w artii, mieszkam w warszawie i za 7 dni mam wielki pokaz. teraz w prawdziwym 3d — chodź, biegaj, skacz i ogarnij ze mną życie.</p>
       <button id="btnNew" class="big">▶ nowa gra</button>
       <button id="btnContinue" class="big ghost hidden">↻ kontynuuj zapis</button>
-      <p class="tiny">mysz / dotyk / klawiatura · zapisuje się samo</p>
+      <p class="tiny">WASD + mysz · Shift bieg · Spacja skok · E akcja · na telefonie joystick</p>
     </div>
   </div>
 </div>
 <script src="game.js"></script>
+<script src="phone.js"></script>
+<script type="module" src="game3d.js"></script>
 </body>
 </html>

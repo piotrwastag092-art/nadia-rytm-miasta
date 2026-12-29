@@ -185,3 +185,313 @@ button.big.ghost{background:rgba(255,255,255,.13);box-shadow:none}
 .mapInfo .travelBtns{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
 .mapInfo .travelBtns button{background:linear-gradient(135deg,var(--violet),var(--pink));border-radius:999px;padding:10px 16px;font-weight:800}
 @media(max-width:640px){#charImg{height:72%}#charImg2{height:64%}.hotspot{font-size:12px;padding:6px 10px}#cleanBar{bottom:128px}}
+
+/* ===== v6: PRAWDZIWE 3D ===== */
+.legacy{display:none!important}
+#gl{position:absolute;inset:0;z-index:1}
+#gl canvas{display:block;width:100%;height:100%;touch-action:none}
+#vignette3d{position:absolute;inset:0;z-index:2;pointer-events:none;
+  background:radial-gradient(ellipse at center,transparent 62%,rgba(5,2,14,.42) 100%)}
+#minimap{position:absolute;right:12px;top:76px;z-index:16;width:150px;height:150px;border-radius:50%;
+  border:2px solid rgba(255,255,255,.35);box-shadow:0 10px 30px rgba(0,0,0,.55);background:rgba(16,24,40,.85)}
+#prompt{position:absolute;left:50%;bottom:21%;transform:translateX(-50%);z-index:25;display:flex;align-items:center;gap:9px;
+  background:rgba(18,10,34,.9);border:1px solid rgba(255,255,255,.3);border-radius:999px;padding:8px 18px 8px 8px;
+  font-weight:700;font-size:15px;box-shadow:0 10px 30px rgba(0,0,0,.5);pointer-events:none;white-space:nowrap}
+#prompt b{background:linear-gradient(135deg,var(--pink),var(--violet));border-radius:50%;width:30px;height:30px;
+  display:flex;align-items:center;justify-content:center;font-size:15px}
+#bubble3d{position:absolute;left:50%;bottom:64%;transform:translateX(-50%);z-index:24;max-width:min(420px,88vw);
+  background:rgba(255,255,255,.95);color:#2a1650;border-radius:18px;padding:10px 16px;font-weight:700;font-size:16px;
+  text-align:center;box-shadow:0 12px 34px rgba(0,0,0,.45);pointer-events:none}
+#bubble3d:after{content:"";position:absolute;left:50%;bottom:-8px;transform:translateX(-50%);
+  border:9px solid transparent;border-top-color:rgba(255,255,255,.95);border-bottom:none}
+#loading{position:absolute;inset:0;z-index:80;background:#0d0718;display:flex;flex-direction:column;gap:16px;
+  align-items:center;justify-content:center;font-weight:700;color:var(--muted)}
+#loading .spin{width:52px;height:52px;border-radius:50%;border:5px solid rgba(255,255,255,.15);
+  border-top-color:var(--pink);animation:spin3d .8s linear infinite}
+@keyframes spin3d{to{transform:rotate(360deg)}}
+#dialog{display:flex;gap:14px;align-items:flex-start}
+#dlgPortraitWrap{flex:0 0 74px}
+#dlgPortrait{width:74px;height:96px;object-fit:cover;object-position:top center;border-radius:14px;
+  border:2px solid rgba(255,79,163,.6);background:#2a1650}
+#dlgMain{flex:1;min-width:0}
+#touchUI{position:absolute;inset:0;z-index:22;pointer-events:none}
+#joyBase{position:absolute;left:22px;bottom:96px;width:118px;height:118px;border-radius:50%;
+  background:rgba(255,255,255,.08);border:2px solid rgba(255,255,255,.3);pointer-events:auto;touch-action:none}
+#joyKnob{position:absolute;left:50%;top:50%;width:52px;height:52px;border-radius:50%;
+  background:linear-gradient(135deg,var(--pink),var(--violet));transform:translate(-50%,-50%);
+  box-shadow:0 8px 22px rgba(0,0,0,.5)}
+#touchBtns{position:absolute;right:18px;bottom:96px;display:flex;flex-direction:column;gap:12px;pointer-events:auto}
+#touchBtns button{width:60px;height:60px;border-radius:50%;font-size:21px;font-weight:800;
+  background:rgba(24,12,40,.85);border:2px solid rgba(255,255,255,.35);touch-action:none}
+#touchBtns button.on{background:linear-gradient(135deg,var(--pink),var(--violet))}
+#btnInteract{background:linear-gradient(135deg,var(--pink),var(--violet))!important}
+@media (max-width:700px){
+  #minimap{width:104px;height:104px;top:118px}
+  #actions{bottom:232px;max-width:96vw}
+  #actions button{padding:9px 13px;font-size:13px}
+  #needs{top:118px}
+  #prompt{bottom:31%}
+  #dlgPortrait{width:56px;height:74px}
+  #dlgPortraitWrap{flex-basis:56px}
+}
+
+/* ===== v6: PRAWDZIWY SMARTFON ===== */
+#phoneWrap{position:absolute;inset:0;z-index:70;display:flex;flex-direction:column;
+  align-items:center;justify-content:center;gap:10px;background:rgba(6,3,14,.45)}
+#phone{position:relative;width:min(392px,94vw);height:min(800px,92vh);border-radius:46px;
+  background:#0a0a0e;border:3px solid #2c2c34;box-shadow:0 34px 90px rgba(0,0,0,.75),
+  inset 0 0 0 2px #000;overflow:hidden;display:flex;flex-direction:column}
+#phoneNotch{position:absolute;top:9px;left:50%;transform:translateX(-50%);width:104px;height:24px;
+  background:#0a0a0e;border-radius:14px;z-index:6}
+#phoneStatus{position:relative;z-index:5;display:flex;justify-content:space-between;align-items:center;
+  padding:10px 22px 4px;font-size:13px;font-weight:700;color:#fff;cursor:pointer;
+  text-shadow:0 1px 6px rgba(0,0,0,.6)}
+.psRight{display:flex;align-items:center;gap:5px;font-size:11px}
+.psSignal{display:inline-flex;align-items:flex-end;gap:1.5px}
+.psSignal i{display:block;width:3px;background:#fff;border-radius:1px}
+.psSignal i:nth-child(1){height:4px}.psSignal i:nth-child(2){height:6px}
+.psSignal i:nth-child(3){height:8px}.psSignal i:nth-child(4){height:10px}
+.psBatt{display:inline-block;width:25px;height:12px;border:1.5px solid rgba(255,255,255,.75);
+  border-radius:4px;padding:1.5px;vertical-align:middle}
+.psBatt span{display:block;height:100%;background:#30d158;border-radius:2px}
+.psBatt.low span{background:#ff453a}
+#phoneScreen{flex:1;overflow:hidden;position:relative;background:#f2f2f7;color:#1c1c1e;
+  display:flex;flex-direction:column}
+#phoneHomeBar{position:absolute;bottom:7px;left:50%;transform:translateX(-50%);width:138px;height:5px;
+  border-radius:3px;background:rgba(255,255,255,.85);z-index:6;box-shadow:0 1px 5px rgba(0,0,0,.5)}
+#phoneClose{background:rgba(24,12,40,.92);border:1px solid rgba(255,255,255,.35);
+  border-radius:999px;padding:9px 20px;font-weight:800;font-size:14px}
+/* baner powiadomienia */
+#notifBanner{position:absolute;top:12px;left:50%;transform:translate(-50%,-140%);z-index:90;
+  width:min(430px,94vw);display:flex;gap:11px;align-items:center;text-align:left;
+  background:rgba(28,28,34,.88);backdrop-filter:blur(14px);border:1px solid rgba(255,255,255,.22);
+  border-radius:24px;padding:11px 15px;box-shadow:0 18px 46px rgba(0,0,0,.6);
+  transition:transform .38s cubic-bezier(.2,.9,.25,1.15);color:#fff}
+#notifBanner.show{transform:translate(-50%,0)}
+.nbIcon{flex:0 0 40px;width:40px;height:40px}
+.nbIcon svg{width:40px;height:40px;border-radius:10px;display:block}
+.nbText{flex:1;min-width:0;display:flex;flex-direction:column}
+.nbText b{font-size:14px}
+.nbText span{font-size:13px;color:#d8d8de;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nbTime{font-size:11px;color:#a8a8b2}
+/* shade powiadomień */
+#phoneShade{position:absolute;inset:0;z-index:7;background:rgba(14,10,26,.86);
+  backdrop-filter:blur(16px);padding:52px 14px 20px;overflow:auto;color:#fff}
+.shadeHead{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}
+.shadeHead button{background:rgba(255,255,255,.16);border-radius:999px;padding:6px 14px;font-weight:700}
+.shadeItem,.lockNotif{width:100%;display:flex;gap:11px;align-items:center;text-align:left;
+  background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.14);border-radius:20px;
+  padding:10px 13px;margin-bottom:9px;color:#fff}
+.shadeItem.read{opacity:.55}
+.phEmpty{color:#8e8e93;text-align:center;padding:26px 10px;font-weight:600}
+.phHint{color:#8e8e93;font-size:13px;padding:10px 4px;line-height:1.45}
+.phHint.light{color:rgba(255,255,255,.75);text-align:center}
+.phH{margin:16px 2px 8px;font-size:16px}
+/* ekran blokady i home */
+.lockScreen,.homeScreen{flex:1;background-size:cover;background-position:center top;
+  display:flex;flex-direction:column;color:#fff;padding:14px 16px 26px;overflow:hidden}
+.lockClock{font-size:76px;font-weight:800;text-align:center;margin-top:44px;
+  text-shadow:0 4px 26px rgba(0,0,0,.55);letter-spacing:-.02em}
+.lockDate{text-align:center;font-weight:700;text-shadow:0 2px 12px rgba(0,0,0,.6)}
+.lockNotifs{margin-top:auto;display:flex;flex-direction:column}
+.unlockBtn{background:transparent;color:#fff;font-weight:800;font-size:15px;padding:14px;
+  text-shadow:0 2px 10px rgba(0,0,0,.7);animation:unlockPulse 1.8s ease-in-out infinite}
+@keyframes unlockPulse{0%,100%{transform:translateY(0)}50%{transform:translateY(-5px)}}
+.widget{display:flex;justify-content:space-between;align-items:center;gap:10px;
+  background:rgba(20,14,38,.52);backdrop-filter:blur(12px);border:1px solid rgba(255,255,255,.22);
+  border-radius:24px;padding:14px 18px;margin:26px 0 18px}
+.widgetClock{font-size:38px;font-weight:800;line-height:1}
+.widgetSub{font-size:13px;color:#e8dcff;font-weight:600;margin-top:4px}
+.widgetWeather{text-align:right;font-weight:800;font-size:15px}
+.widgetWeather span{font-weight:600;color:#e8dcff;font-size:12px}
+.appGrid{display:grid;grid-template-columns:repeat(4,1fr);gap:17px 8px}
+.appIcon{background:transparent;display:flex;flex-direction:column;align-items:center;gap:5px;color:#fff}
+.appGlyph{position:relative;width:58px;height:58px;display:block}
+.appGlyph svg{width:58px;height:58px;border-radius:15px;display:block;
+  box-shadow:0 8px 20px rgba(0,0,0,.4)}
+.appBadge{position:absolute;top:-6px;right:-8px;background:#ff3b30;color:#fff;font-style:normal;
+  font-size:11px;font-weight:800;min-width:20px;height:20px;border-radius:10px;
+  display:flex;align-items:center;justify-content:center;padding:0 5px;border:2px solid rgba(0,0,0,.25)}
+.appLabel{font-size:11.5px;font-weight:700;text-shadow:0 1px 7px rgba(0,0,0,.75)}
+.dock{margin-top:auto;display:flex;justify-content:space-around;
+  background:rgba(255,255,255,.22);backdrop-filter:blur(14px);border-radius:28px;padding:11px 8px}
+.dock .appLabel{display:none}
+/* aplikacje ogólnie */
+.appScreen{flex:1;display:flex;flex-direction:column;background:#f6f6f8;min-height:0}
+.appScreen.dark{background:#141418;color:#fff}
+.appBar{display:flex;align-items:center;gap:6px;padding:8px 12px;background:rgba(255,255,255,.92);
+  border-bottom:1px solid #e2e2e8;font-size:17px;color:#1c1c1e}
+.appScreen.dark .appBar{background:#1c1c22;color:#fff;border-color:#2c2c34}
+.appBack{background:transparent;color:#007aff;font-size:30px;line-height:1;padding:0 6px;font-weight:700}
+.appBarSpacer{flex:1}
+.appBody{flex:1;overflow:auto;padding:12px;min-height:0}
+.phBtn{background:#e9e9ee;color:#1c1c1e;border-radius:13px;padding:11px 15px;font-weight:800;font-size:14px}
+.phBtn.primary{background:linear-gradient(135deg,#ff4fa3,#7b2ff7);color:#fff}
+.phBtn.danger{background:#ffe3e0;color:#c81e1e}
+.phBtn.small{padding:8px 12px;font-size:13px}
+.phBtn:disabled{opacity:.45}
+.phBtnRow{display:flex;flex-wrap:wrap;gap:9px;margin:12px 0}
+.phInput{width:100%;border:1.5px solid #d8d8de;border-radius:13px;padding:12px 14px;
+  font-size:15px;font-family:inherit;background:#fff;color:#1c1c1e;margin:10px 0}
+.avatar{width:46px;height:46px;border-radius:50%;object-fit:cover;object-position:top center;flex:0 0 46px}
+.dmRow{width:100%;display:flex;align-items:center;gap:12px;text-align:left;background:#fff;
+  border:1px solid #ececf0;border-radius:18px;padding:10px 13px;margin-bottom:9px;color:#1c1c1e}
+.dmRow.static{cursor:default}
+.dmRow span{flex:1;min-width:0;display:flex;flex-direction:column}
+.dmRow small{color:#8e8e93;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dmCam{font-size:19px}
+.callBtn{width:42px;height:42px;border-radius:50%;background:#30d158;font-size:18px;flex:0 0 42px}
+.callBtn.msg{background:#e9e9ee}
+/* instagram */
+.ig{background:#fff}
+.igBar{background:#fff}
+.igLogo{font-family:"Segoe Script","Brush Script MT",cursive;font-size:24px}
+.igTopBtn{background:transparent;font-size:21px;color:#1c1c1e;padding:4px 7px}
+.stories{display:flex;gap:14px;overflow-x:auto;padding:4px 2px 14px}
+.storyRing{background:transparent;display:flex;flex-direction:column;align-items:center;gap:5px;
+  font-size:10.5px;color:#3a3a3e;max-width:68px}
+.storyRing img{width:60px;height:60px;border-radius:50%;object-fit:cover;object-position:top;
+  border:3px solid transparent;background:linear-gradient(#fff,#fff) padding-box,
+  linear-gradient(45deg,#feda75,#d62976,#962fbf) border-box}
+.storyRing span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:68px}
+.igPost{background:#fff;border:1px solid #ececf0;border-radius:18px;overflow:hidden;margin-bottom:16px}
+.igPost header{display:flex;align-items:center;gap:10px;padding:10px 12px}
+.igPost header div{flex:1;display:flex;flex-direction:column}
+.igPost header span{color:#8e8e93;font-size:12px}
+.igPost .avatar{width:38px;height:38px;flex-basis:38px}
+.igDots{color:#8e8e93;font-weight:900}
+.igImg{width:100%;aspect-ratio:4/5;object-fit:cover;object-position:top center;display:block;cursor:pointer}
+.igActions{display:flex;align-items:center;gap:4px;padding:7px 10px 2px}
+.igActions button{background:transparent;font-size:22px;padding:3px 5px;color:#1c1c1e}
+.igActions .sp{flex:1}
+.igLikes{font-weight:800;font-size:14px;padding:2px 14px}
+.igCap,.igComment{font-size:14px;padding:2px 14px;line-height:1.4}
+.igComment{color:#3a3a3e}
+.igPost .igComment:last-child{padding-bottom:12px}
+.igNav{display:flex;justify-content:space-around;align-items:center;background:#fff;
+  border-top:1px solid #e2e2e8;padding:7px 6px 13px}
+.igNav button{background:transparent;font-size:23px;color:#8e8e93;padding:4px 12px}
+.igNav button.on{color:#1c1c1e}
+.igNav img{width:27px;height:27px;border-radius:50%;object-fit:cover;object-position:top;display:block}
+.igProfile{display:flex;align-items:center;gap:20px;padding:8px 4px}
+.igAvatarBig{width:88px;height:88px;border-radius:50%;object-fit:cover;object-position:top;
+  border:3px solid transparent;background:linear-gradient(#fff,#fff) padding-box,
+  linear-gradient(45deg,#feda75,#d62976,#962fbf) border-box}
+.igStats{flex:1;display:flex;justify-content:space-around;text-align:center}
+.igStats div{display:flex;flex-direction:column}
+.igStats span{color:#8e8e93;font-size:12px}
+.igBio{font-size:14px;line-height:1.5;padding:4px}
+.igGrid{display:grid;grid-template-columns:repeat(3,1fr);gap:3px;margin-top:10px}
+.igGrid img{width:100%;aspect-ratio:1;object-fit:cover;object-position:top center;cursor:pointer}
+.igNew p{font-weight:700;padding:6px 2px}
+/* czat */
+.chatBody{display:flex;flex-direction:column;gap:7px;background:#f6f6f8}
+.chatMsg{align-self:flex-start;max-width:78%;background:#e9e9ee;color:#1c1c1e;
+  border-radius:19px 19px 19px 6px;padding:9px 14px;font-size:15px;line-height:1.35}
+.chatMsg.me{align-self:flex-end;background:linear-gradient(135deg,#7b2ff7,#ff4fa3);color:#fff;
+  border-radius:19px 19px 6px 19px}
+.chatInputRow{display:flex;gap:8px;padding:10px;background:#fff;border-top:1px solid #e2e2e8}
+.chatInputRow .phInput{margin:0;flex:1}
+/* snapchat / aparat */
+.snap{background:#fff}
+.snapBar{background:#fffc00;border-color:#e8e400}
+.snapNav{background:#fff}
+.camPreview{position:relative;border-radius:22px;overflow:hidden;background:#1c1c22;color:#d8d8de;
+  min-height:230px;display:flex;align-items:center;justify-content:center;text-align:center;
+  font-weight:700;line-height:1.6;padding:14px}
+.camPreview.big{min-height:330px}
+.camPreview img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.camOverlay{position:absolute;top:12px;left:0;right:0;font-size:27px;letter-spacing:8px;
+  text-shadow:0 3px 14px rgba(0,0,0,.6)}
+.camCaption{position:absolute;left:0;right:0;bottom:18%;background:rgba(0,0,0,.55);color:#fff;
+  font-size:19px;font-weight:800;padding:8px 12px;text-align:center}
+.filterRow{display:flex;gap:7px;overflow-x:auto;padding:11px 0 2px}
+.filterRow button{background:#e9e9ee;color:#1c1c1e;border-radius:999px;padding:8px 13px;
+  font-weight:800;font-size:13px;white-space:nowrap}
+.filterRow button.on{background:#1c1c1e;color:#fffc00}
+.snapRow{width:100%;display:flex;align-items:center;gap:12px;text-align:left;background:#fff;
+  border:1px solid #ececf0;border-radius:18px;padding:10px 13px;margin-bottom:9px;color:#1c1c1e}
+.snapRow span{flex:1;display:flex;flex-direction:column}
+.snapRow small{color:#8e8e93}
+.snapRow:not(.seen){border-color:#ff4fa3;background:#fff5fa}
+.streak{font-weight:800;color:#ff6a00;flex:0 0 auto!important}
+.galleryBig{width:100%;border-radius:20px;display:block}
+/* przeglądarka */
+.browser{background:#fff}
+.googleHome{padding-top:44px;text-align:center}
+.googleLogo{font-size:56px;font-weight:600;letter-spacing:-3px;margin-bottom:24px}
+.searchBox{display:flex;align-items:center;gap:8px;border:1.5px solid #dfe1e5;border-radius:999px;
+  padding:6px 8px 6px 16px;box-shadow:0 2px 12px rgba(0,0,0,.08)}
+.searchBox input{flex:1;border:none;outline:none;font-size:16px;font-family:inherit;min-width:0}
+.searchBox button{background:#4285f4;color:#fff;border-radius:999px;padding:9px 17px;font-weight:800}
+.searchChips{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:20px}
+.searchChips button{background:#f1f3f4;color:#3c4043;border-radius:999px;padding:9px 14px;font-weight:700}
+.searchHit{width:100%;display:flex;flex-direction:column;gap:3px;text-align:left;background:#fff;
+  border:none;border-bottom:1px solid #ececf0;padding:13px 4px;color:#1c1c1e}
+.searchHit b{color:#1a0dab;font-size:17px;font-weight:600}
+.searchHit span{color:#4d5156;font-size:13.5px;line-height:1.45}
+.searchHit .searchUrl{color:#188038;font-size:12.5px}
+.searchHit.small{font-size:15px;color:#3c4043}
+.webPage{line-height:1.6;font-size:15px}
+.webUrl{background:#f1f3f4;border-radius:999px;padding:9px 15px;font-size:13px;color:#3c4043;margin-bottom:16px}
+.webPage h3{font-size:22px;margin-bottom:10px}
+.webPage p{margin-bottom:11px}
+/* połączenie */
+.callScreen{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  gap:12px;background:linear-gradient(170deg,#2a1650,#12081f);color:#fff;padding:30px;text-align:center}
+.callAvatar{width:128px;height:128px;border-radius:50%;object-fit:cover;object-position:top;
+  border:3px solid rgba(255,255,255,.5);animation:callPulse 1.6s ease-in-out infinite}
+@keyframes callPulse{0%,100%{transform:scale(1)}50%{transform:scale(1.045)}}
+.callScreen h2{font-size:34px}
+.callBtns{display:flex;gap:34px;margin-top:22px}
+.callAccept,.callDecline{width:70px;height:70px;border-radius:50%;font-size:29px}
+.callAccept{background:#30d158;animation:callPulse 1s ease-in-out infinite}
+.callDecline{background:#ff3b30}
+/* mapy / muzyka / bank / kalendarz / żappka / tiktok */
+.phoneMap{position:relative;border-radius:20px;overflow:hidden}
+.phoneMap img{width:100%;display:block}
+.mapPin2{position:absolute;transform:translate(-50%,-50%);background:rgba(20,10,36,.88);
+  color:#fff;border:1.5px solid rgba(255,255,255,.65);border-radius:999px;width:31px;height:31px;
+  font-size:15px;display:flex;align-items:center;justify-content:center;padding:0}
+.mapPin2 span{display:none}
+.mapPin2.here{background:#ff4fa3;box-shadow:0 0 0 5px rgba(255,79,163,.4)}
+.musicCover{width:100%;aspect-ratio:16/10;object-fit:cover;object-position:top;border-radius:20px;margin-bottom:14px}
+.trackNum{flex:0 0 30px!important;text-align:center;font-weight:800;color:#8e8e93}
+.bankCard{background:linear-gradient(135deg,#0a2a5a,#1450a0);color:#fff;border-radius:22px;
+  padding:20px;display:flex;flex-direction:column;gap:5px;margin-bottom:16px}
+.bankCard b{font-size:34px}
+.bankCard span,.bankCard small{color:#bcd4f5}
+.bar.big{height:12px;background:#e2e2e8;border-radius:7px;overflow:hidden;margin:8px 0 14px}
+.bar.big .fill{height:100%;background:linear-gradient(90deg,#ff4fa3,#7b2ff7);border-radius:7px}
+.calToday{font-size:44px;font-weight:800;color:#ff453a}
+.calEvent{display:flex;gap:14px;background:#fff;border:1px solid #ececf0;border-left:5px solid #ff453a;
+  border-radius:14px;padding:12px 14px;margin-bottom:9px}
+.calEvent b{color:#ff453a;white-space:nowrap}
+.zappCard{background:linear-gradient(135deg,#00693c,#00a35c);color:#fff;border-radius:22px;
+  padding:20px;display:flex;flex-direction:column;gap:4px;margin-bottom:16px}
+.zappCard b{font-size:40px}
+.zappCard small{color:#c8f0da}
+.tiktok{background:#000}
+.tiktok .appBar{background:#000;color:#fff;border-color:#222}
+.tiktok .appBack{color:#fff}
+.ttFeed{padding:0;background:#000}
+.ttVideo{position:relative;margin-bottom:4px}
+.ttVideo img{width:100%;aspect-ratio:4/5;object-fit:cover;object-position:top;display:block}
+.ttMeta{position:absolute;left:14px;bottom:16px;color:#fff;text-shadow:0 2px 12px rgba(0,0,0,.8);
+  display:flex;flex-direction:column;gap:3px;max-width:75%}
+.ttSide{position:absolute;right:12px;bottom:16px;display:flex;flex-direction:column;align-items:center;
+  gap:7px;color:#fff;font-weight:800;font-size:12px;text-shadow:0 2px 10px rgba(0,0,0,.8)}
+.ttSide button{background:rgba(0,0,0,.35);border-radius:50%;width:48px;height:48px;font-size:22px;color:#fff}
+.bigClock{font-size:72px;font-weight:800;text-align:center;margin:34px 0 8px}
+.appBody.center{text-align:center}
+.appBody.center .calEvent{text-align:left;color:#1c1c1e}
+.noteCard{background:#fffbe8;border:1px solid #f0e2a8;border-radius:16px;padding:15px;
+  margin-bottom:11px;line-height:1.65;font-size:15px}
+.wallRow{display:grid;grid-template-columns:repeat(5,1fr);gap:7px}
+.wallRow img{width:100%;aspect-ratio:9/16;object-fit:cover;object-position:top;border-radius:11px;cursor:pointer}
+.wallRow img.on{outline:3px solid #ff4fa3}
+@media (max-height:760px){
+  #phone{height:96vh}
+  .lockClock{font-size:58px;margin-top:22px}
+  .appGlyph,.appGlyph svg{width:50px;height:50px}
+}
