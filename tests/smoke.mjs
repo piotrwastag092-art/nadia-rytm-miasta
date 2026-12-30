@@ -266,5 +266,51 @@ ok(near(turnToward(0, 0.1, 0.3), 0.1), "turnToward cel w zasięgu");
 }
 
 
+/* ---------- v8.4: postacie 3D z animacjami ---------- */
+{
+  const g3d=readFileSync(join(ROOT,"game3d.js"),"utf8");
+  const {CHAR_MODELS,CHAR_SKINS}=await import("../assets/characters/char-models.js");
+  const glbJson=name=>{
+    const d=Buffer.from(CHAR_MODELS[name],"base64");
+    if(d.readUInt32LE(0)!==0x46546c67)return null;
+    const ln=d.readUInt32LE(12);
+    return JSON.parse(d.subarray(20,20+ln).toString("utf8"));
+  };
+  for(const m of["feminine","medium","large","small"]){
+    const j=glbJson("ped-"+m);
+    ok(j&&j.skins&&j.skins.length>=1&&j.meshes.length>=1,
+      "v8.4: model pieszego "+m+" ma szkielet i siatkę");
+  }
+  for(const a of["idle","walk","run"]){
+    const j=glbJson("anim-"+a);
+    ok(j&&j.animations&&j.animations.some(c=>c.name.toLowerCase()===a),
+      "v8.4: klip animacji "+a);
+    ok(j&&!j.meshes,"v8.4: plik animacji "+a+" bez siatki (optymalizacja)");
+  }
+  const cat=glbJson("cat");
+  ok(cat&&["idle","walk","run","sleep","dance"].every(n=>
+    cat.animations.some(c=>c.name===n)),"v8.4: kot ma animacje idle/walk/run/sleep/dance");
+  ok(cat.images&&cat.images[0].bufferView!=null,"v8.4: tekstura kota osadzona w GLB");
+  for(const skin of["skater-feminine","skater-masculine","criminal-masculine","adventurer","cyborg-feminine"])
+    ok(CHAR_SKINS[skin]&&CHAR_SKINS[skin].startsWith("data:image/webp;base64,"),
+      "v8.4: skóra "+skin);
+  ok(existsSync(join(ROOT,"lib/SkeletonUtils.js")),"v8.4: SkeletonUtils (klonowanie szkieletów)");
+  ok(g3d.includes("AnimationMixer")&&g3d.includes("skeletonClone"),
+    "v8.4: AnimationMixer + klonowanie modeli pieszych");
+  ok(g3d.includes("fadeIn(0.25)")&&g3d.includes("fadeOut(0.25)"),
+    "v8.4: płynne przejścia animacji (crossfade)");
+  ok(g3d.includes('qualityMode!=="low"')&&g3d.includes("ensureChar3D"),
+    "v8.4: fallback sprite na jakości Niska");
+  ok(g3d.includes("char3dFailed")&&g3d.includes("zostają sprite"),
+    "v8.4: fallback przy błędzie ładowania modeli");
+  ok(g3d.includes("refreshCharShadows"),
+    "v8.4: cienie modeli tylko na wyższych jakościach");
+  ok(g3d.includes("characters()")||g3d.includes("characters(){"),
+    "v8.4: diagnostyka G3D.characters()");
+  const lic=readFileSync(join(ROOT,"assets/models/LICENCES.md"),"utf8");
+  ok(lic.includes("Animated Characters Protagonists")&&lic.includes("Cube Pets")&&lic.includes("CC0"),
+    "v8.4: licencje modeli postaci udokumentowane");
+}
+
 console.log(`\nsmoke: ${passed} OK, ${failed} błędów`);
 process.exit(failed ? 1 : 0);
