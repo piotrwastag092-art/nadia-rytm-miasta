@@ -234,3 +234,25 @@ Etap wg master instruction Piotra (priorytet równy grafice):
 - Testy: smoke 130/130, headless Chromium (aparat, snap do Piotrka,
   relacja IG, profil/obserwowanie, DM kłótnia→przeprosiny), brak błędów
   konsoli. Cache-busting `?v=83`.
+
+## v8.4 — postacie 3D z animacjami szkieletowymi
+
+- **Piesi przechodnie to prawdziwe modele 3D** (Kenney Animated
+  Characters Protagonists, CC0): 4 typy sylwetki × 5 skór × tinty,
+  rigging i `AnimationMixer` z płynnymi przejściami (crossfade)
+  idle/walk/run, prędkość animacji dopasowana do tempa marszu,
+  co piąty pieszy to jogger. Przystanki = idle z ruchem głowy.
+  Klonowanie przez SkeletonUtils (Three.js, MIT), współdzielona
+  geometria — 1 draw call na pieszego, cienie rzucane na scenę.
+- **Kot Puszek 3D** (Kenney Cube Pets, CC0) z animacjami
+  idle/walk/run (+ sleep/dance/wave w pliku), zastępuje model
+  proceduralny, który zostaje jako fallback.
+- **Nadia i postacie imienne bez zmian** — fotorealistyczne sprite'y
+  1:1 (garderoba, makijaż, tożsamość); dostępne modele CC0
+  (Quaternius, Kenney Mini) nie oddają ich wyglądu lepiej, co
+  udokumentowano w `assets/models/LICENCES.md`.
+- **Fallback i wydajność**: przy błędzie ładowania modeli i na jakości
+  Niska piesi wracają do sprite'ów, kot do modelu proceduralnego;
+  mixery aktualizowane tylko dla widocznych pieszych (dalecy co drugą
+  klatkę), limity liczby pieszych wg jakości bez zmian.
+  Diagnostyka: `G3D.characters()` i `?perf=1`. Cache-busting `?v=84`.

@@ -91,9 +91,13 @@ Po naprawie wydajności (v8.2) obowiązuje kolejność:
      znajomego), przychodzące snapy to portrety zamiast zdjęć scen,
      mała pula powiadomień (~20 tekstów, słaby kontekst), feed/profil IG
      częściowo statyczne, brak obserwowania i relacji IG.
-2. **Postacie 3D z riggingiem** — prawdziwe modele i animacje szkieletowe
-   z mimiką (Nadia, Piotrek, Julia, Basia, Oliwia, Maja, kot Puszek),
-   zachowując tożsamość i wygląd.
+2. **Postacie 3D z riggingiem** ✅ v8.4 (piesi + kot): prawdziwe modele
+   glTF z animacjami szkieletowymi idle/walk/run (Kenney CC0), kot Puszek
+   3D z animacjami. Nadia i postacie imienne zachowują fotorealistyczne
+   sprite'y 1:1 — żaden dostępny model CC0 nie oddaje ich tożsamości
+   lepiej (Quaternius = stroje superhero, Kenney Mini = chibi);
+   modele imienne z mimiką pozostają celem, gdy pojawi się odpowiedni
+   zasób albo własny model.
 3. **Miasto/ruch** — ruch uliczny, sygnalizacja, NPC z harmonogramami,
    fasady/witryny, mokry asfalt (etapy 3 i 5 niżej).
 4. **FREEPLAY** rozwijany etapami (pojazdy, wnętrza, aktywności),
@@ -109,12 +113,20 @@ Po naprawie wydajności (v8.2) obowiązuje kolejność:
 - Oświetlenie nocne: światła witryn i neonów, reflektory pojazdów,
   lepsza ekspozycja i mgła; cienie kontaktowe postaci.
 
-## Etap 4 — postać i animacje
+## Etap 4 — postać i animacje (ukończony 2026-12-30, v8.4)
 
-- Animacje szkieletowe (chodzenie/bieg/skok/idle/taniec/gesty) — ocena
-  modeli glTF CC0 i animacji Mixamo (licencja) vs dalszy rozwój modelu
-  proceduralnego; płynne przejścia (blending), IK stóp na schodach/mostku.
-- Ubrania i włosy z fizyką uproszczoną, mimika w dialogach.
+- [x] Ocena źródeł CC0: Kenney Animated Characters Protagonists +
+  Cube Pets wybrane; Quaternius Universal Base/Animation Library i
+  Kenney Mini Characters odrzucone (stroje/proporcje), Poly Haven bez
+  rigowanych ludzi. Licencje w `assets/models/LICENCES.md`.
+- [x] Piesi: modele 3D z riggingiem, AnimationMixer, crossfade
+  idle/walk/run, joggerzy, ruch głowy na przystankach, cienie,
+  fallback sprite na jakości Niska i przy błędzie ładowania.
+- [x] Kot Puszek: model 3D z animacjami idle/walk/run/sleep/dance/wave,
+  fallback proceduralny.
+- [ ] Nadia/postacie imienne jako modele 3D z mimiką, taniec szkieletowy,
+  ubrania/włosy z fizyką, IK stóp — wymaga modelu oddającego tożsamość
+  (własny model lub lepszy zasób CC0) w kolejnym etapie.
 
 ## Etap 5 — żyjące miasto
 

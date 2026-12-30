@@ -4,6 +4,8 @@
    bulwary nad Wisłą, metro, biurowiec, Paryż. Systemy: game.js (window.NADIA). */
 import * as THREE from "three";
 import {GLTFLoader} from "./lib/GLTFLoader.js";
+import {clone as skeletonClone} from "./lib/SkeletonUtils.js";
+import {CHAR_MODELS,CHAR_SKINS} from "./assets/characters/char-models.js";
 import {clamp,lerp,angleDelta,turnToward,makeBody,stepBody,jump,collideAll,
         stepProp,pushProp,messCount,OUTFIT3D,groundHeightAt,
         PED_ROUTES,routeLength,routePoint,pedCountForPreset,
@@ -96,6 +98,7 @@ function applyQuality(){
   if(gtaoPass)gtaoPass.enabled=postLevel>=2;
   if(bloomPass)bloomPass.enabled=postLevel>=1;
   cullT=0; /* wymuś przeliczenie widoczności wg nowego presetu */
+  if(typeof refreshCharShadows==="function")refreshCharShadows();
   return getQuality();
 }
 function setQuality(level){
@@ -105,6 +108,7 @@ function setQuality(level){
   try{const cur=JSON.parse(localStorage.getItem("nadia-settings-v1")||"{}")||{};
     cur.quality=level;localStorage.setItem("nadia-settings-v1",JSON.stringify(cur));}catch(e){}
   if(level!=="low"&&!postReady&&renderer&&scene&&camera)initPost();
+  if(level!=="low")ensureChar3D(); /* v8.4: modele 3D pieszych/kota (nie na Niskiej) */
   return applyQuality();
 }
 function getQuality(){
@@ -584,12 +588,44 @@ function buildCat(){
   sph(g,0.014,MAT(0xe88aa0,0.6),0,0.285,0.335);
   const tail=capsule(g,0.024,0.26,dark,0,0.34,-0.30,{rx:-0.7});
   g.traverse(m=>{if(m.isMesh)m.castShadow=true;});
-  return {group:g,tail,body:makeBody(-126,4,0.22),target:null,t:0};
+  return {group:g,tail,fallback:[...g.children],body:makeBody(-126,4,0.22),target:null,t:0};
 }
 
 /* ---------- ANIMACJE PROCEDURALNE ---------- */
 function animateChar(C,dt,t){
   const sp=C.speed;
+  /* v8.4: pieszy z modelem 3D (szkielet + AnimationMixer); sprite = fallback
+     przy błędzie ładowania i na jakości Niska (budżet FPS z v8.2). */
+  if(C.modelRoot){
+    const use3d=qualityMode!=="low";
+    C.sprite.visible=!use3d;
+    C.modelRoot.visible=use3d&&C.root.visible;
+    if(use3d){
+      if(C.talkT>0)C.talkT-=dt;
+      if(C.action){C.actionT+=dt;
+        if(C.actionDur&&C.actionT>=C.actionDur){C.action=null;C.actionDur=0;}}
+      C.root.position.set(C.body.x,C.body.y,C.body.z);
+      C.modelRoot.position.set(C.body.x,C.body.y,C.body.z);
+      C.modelRoot.rotation.y=C.heading;
+      const anim=sp<0.15?"idle":sp<2.05?"walk":"run";
+      setCharAnim(C,anim);
+      const act=C.actions&&C.actions[C.curAnim];
+      if(act)act.timeScale=anim==="walk"?clamp(sp/1.35,0.55,1.5):
+        anim==="run"?clamp(sp/2.6,0.7,1.3):1;
+      if(C.mixer)C.mixer.update(dt);
+      /* gest rozmowy/przystanku: lekki ruch głowy po aktualizacji mixera */
+      if(C.headBone&&(C.talkT>0||sp<0.15))
+        C.headBone.rotation.y+=Math.sin(t*1.7+C.phase)*0.14;
+      if(C.contactShadow){
+        const gy=groundY(C.body.x,C.body.z);
+        C.contactShadow.visible=C.root.visible;
+        C.contactShadow.position.set(C.body.x,gy+0.02,C.body.z);
+        C.contactShadow.scale.set(1,1,1);
+        C.contactShadow.material.opacity=0.30;
+      }
+      return;
+    }
+  }
   if(sp>0.25&&C.body.grounded)C.phase+=dt*(1.6+sp*1.15);
   /* kierunek względem kamery: przód / bok / tył */
   const camA=Math.atan2(camera.position.x-C.body.x,camera.position.z-C.body.z);
@@ -1473,6 +1509,7 @@ function buildCharacters(){
   }
   cat=buildCat();scene.add(cat.group);
   buildPedestrians();
+  ensureChar3D();
 }
 function npcAnchor(who){
   for(const loc of Object.keys(LOC_POS))
@@ -1523,6 +1560,125 @@ function updateNPC(c,dt,t){
   animateChar(c,dt,t);
 }
 
+
+/* ---------- v8.4: POSTACIE 3D Z ANIMACJAMI SZKIELETOWYMI ----------
+   Piesi przechodnie i kot Puszek: prawdziwe modele glTF z riggingiem
+   (Kenney CC0 — Animated Characters Protagonists + Cube Pets, licencje
+   w assets/models/LICENCES.md), AnimationMixer z płynnymi przejściami
+   idle/walk/run. Nadia i postacie imienne zachowują fotorealistyczne
+   sprite'y (tożsamość 1:1, garderoba) — dostępne modele CC0 nie oddają
+   ich wyglądu lepiej. Fallback: sprite/proceduralny kot przy błędzie
+   ładowania i na jakości Niska. Modele ładowane raz, klonowane przez
+   SkeletonUtils (współdzielona geometria, 1 mesh = 1 draw call/pieszego). */
+const PED3D_VARIANTS=[
+  {model:"feminine",skin:"skater-feminine"},{model:"medium",skin:"skater-masculine"},
+  {model:"large",skin:"criminal-masculine"},{model:"small",skin:"adventurer"},
+  {model:"feminine",skin:"cyborg-feminine"},{model:"medium",skin:"adventurer"},
+  {model:"large",skin:"skater-masculine"},{model:"small",skin:"skater-feminine"},
+];
+const PED3D_TINTS=[0xffffff,0xf2e8dc,0xdfe8f2,0xe8f2df,0xf2dfe8,0xfff2cc,0xd8e2ee,0xeeD8c8];
+let char3dLoading=false,char3dReady=false,char3dFailed=false;
+function loadGLB(name){
+  /* modele jadą jako base64 w char-models.js (publikacja tylko UTF-8) */
+  const b64=CHAR_MODELS[name];
+  if(!b64)return Promise.reject(new Error("brak modelu "+name));
+  const bin=atob(b64),buf=new ArrayBuffer(bin.length),view=new Uint8Array(buf);
+  for(let i=0;i<bin.length;i++)view[i]=bin.charCodeAt(i);
+  return gltfLoader.parseAsync(buf,"");
+}
+function refreshCharShadows(){
+  /* cienie modeli pieszych tylko Wysoka/Ultra/Auto-mocny: na Średniej
+     wystarcza cień kontaktowy, oszczędzamy draw calle i trójkąty */
+  const cast=qualityMode==="high"||qualityMode==="ultra"||
+    (qualityMode==="auto"&&qualityPreset()===QUALITY_PRESETS.high);
+  for(const ped of pedestrians)
+    if(ped.c.modelRoot)ped.c.modelRoot.traverse(n=>{if(n.isMesh)n.castShadow=cast;});
+}
+function setCharAnim(C,name){
+  if(!C.actions||C.curAnim===name||!C.actions[name])return;
+  const prev=C.actions[C.curAnim];
+  C.actions[name].reset().fadeIn(0.25).play();
+  if(prev)prev.fadeOut(0.25);
+  C.curAnim=name;
+}
+function ensureChar3D(){
+  if(char3dLoading||char3dReady||char3dFailed||qualityMode==="low")return;
+  if(!pedestrians.length)return; /* buildCharacters jeszcze nie skończył */
+  char3dLoading=true;
+  const jobs=[];
+  for(const m of["feminine","medium","large","small"])
+    jobs.push(loadGLB("ped-"+m).then(g=>["model:"+m,g.scene]));
+  for(const a of["idle","walk","run"])
+    jobs.push(loadGLB("anim-"+a).then(g=>
+      ["anim:"+a,g.animations.find(c=>c.name.toLowerCase()===a)||g.animations[0]]));
+  jobs.push(loadGLB("cat").then(g=>["cat",g]));
+  Promise.all(jobs).then(entries=>{
+    const got=Object.fromEntries(entries);
+    const skinTex={},skinMat={};
+    const matFor=(skin,tint)=>{
+      const key=skin+"|"+tint;
+      if(!skinMat[key]){
+        if(!skinTex[skin]){
+          const t=new THREE.TextureLoader().load(CHAR_SKINS[skin]);
+          t.colorSpace=THREE.SRGBColorSpace;t.flipY=false;
+          t.anisotropy=qualityPreset().aniso;skinTex[skin]=t;
+        }
+        skinMat[key]=new THREE.MeshStandardMaterial(
+          {map:skinTex[skin],color:tint,roughness:0.85,metalness:0});
+      }
+      return skinMat[key];
+    };
+    pedestrians.forEach((ped,i)=>{
+      const v=PED3D_VARIANTS[i%PED3D_VARIANTS.length];
+      const src=got["model:"+v.model];
+      if(!src)return;
+      const c=ped.c;
+      const model=skeletonClone(src);
+      const mat=matFor(v.skin,PED3D_TINTS[i%PED3D_TINTS.length]);
+      model.traverse(n=>{
+        if(n.isMesh){n.material=mat;n.castShadow=false;n.receiveShadow=false;
+          n.frustumCulled=false;}
+        if(n.isBone&&n.name==="Head")c.headBone=n;
+      });
+      const root=new THREE.Group();root.userData.noCull=true;
+      root.add(model);root.visible=false;scene.add(root);
+      c.modelRoot=root;
+      c.mixer=new THREE.AnimationMixer(model);
+      c.actions={};
+      for(const a of["idle","walk","run"])
+        if(got["anim:"+a])c.actions[a]=c.mixer.clipAction(got["anim:"+a]);
+      c.curAnim=null;setCharAnim(c,"idle");
+      /* skalę liczymy dopiero po aktualizacji szkieletu: bbox skinned mesha
+         przed update mixera jest błędny (kości w tożsamości) */
+      c.mixer.update(0);model.updateMatrixWorld(true);
+      const bb=new THREE.Box3().setFromObject(model,true),size=new THREE.Vector3();
+      bb.getSize(size);
+      model.scale.setScalar(c.height/Math.max(size.y,0.001));
+    });
+    /* kot Puszek 3D */
+    const catG=got.cat;
+    if(catG&&cat){
+      const model=catG.scene;
+      model.traverse(n=>{if(n.isMesh){n.castShadow=true;n.frustumCulled=false;}});
+      for(const ch of cat.fallback)ch.visible=false;
+      cat.group.add(model);
+      cat.mixer=new THREE.AnimationMixer(model);
+      cat.actions={};
+      for(const clip of catG.animations)cat.actions[clip.name]=cat.mixer.clipAction(clip);
+      cat.curAnim=null;
+      if(cat.actions.idle){cat.actions.idle.play();cat.curAnim="idle";}
+      cat.mixer.update(0);model.updateMatrixWorld(true);
+      const bb=new THREE.Box3().setFromObject(model,true),size=new THREE.Vector3();
+      bb.getSize(size);
+      model.scale.setScalar(0.44/Math.max(size.y,0.001));
+    }
+    char3dReady=true;char3dLoading=false;refreshCharShadows();
+  }).catch(err=>{
+    char3dFailed=true;char3dLoading=false;
+    console.warn("[Nadia3D] modele postaci 3D niedostępne, zostają sprite'y",err);
+  });
+}
+
 /* ---------- v8.2: PIESI PRZECHODNIE (żyjące miasto) ----------
    Ambientowi mieszkańcy na pętlach chodnikowych (PED_ROUTES w sim-core):
    istniejące sprite'y postaci z tintami i różnym wzrostem/prędkością.
@@ -1546,7 +1702,7 @@ function buildPedestrians(){
     const route=PED_ROUTES[i%PED_ROUTES.length];
     const ped={c,route,routeLen:routeLength(route),
       dist:(i*53.7)%routeLength(route),dir:i%3===2?-1:1,
-      speed:1.05+((i*29)%80)/100, /* 1.05–1.84 m/s */
+      speed:i%5===4?2.35+((i*13)%45)/100:1.05+((i*29)%80)/100, /* spacer 1.05–1.84, co piąty jogging 2.35–2.79 m/s */
       lane:((i*17)%5-2)*0.22,avoidX:0,avoidZ:0,pauseT:0,
       pauseSeed:6+((i*41)%14)};
     const pt=routePoint(route,ped.dist);
@@ -1588,6 +1744,7 @@ function updatePedestrians(dt,t){
     const active=i<target;
     if(!active){
       if(c.root.visible){c.root.visible=false;if(c.contactShadow)c.contactShadow.visible=false;}
+      if(c.modelRoot)c.modelRoot.visible=false;
       continue;
     }
     /* omijanie gracza: sidestep + zwolnienie, gdy jest tuż przed pieszym */
@@ -1623,6 +1780,7 @@ function updatePedestrians(dt,t){
     const distCam=Math.hypot(c.body.x-cx,c.body.z-cz);
     const vis=distCam<78;
     c.root.visible=vis;
+    if(c.modelRoot&&!vis)c.modelRoot.visible=false;
     /* animacja: bliscy co klatkę, dalecy (>34 m) co drugą */
     if(vis&&(distCam<34||pedFrame%2===0))animateChar(c,dt,t);
     else if(c.contactShadow)c.contactShadow.visible=false;
@@ -1645,8 +1803,21 @@ function updateCat(dt,t){
   const sp=stepBody(b,dt,input,1.7,0);
   collideAll(b,colliders);
   if(sp>0.2)cat.group.rotation.y=turnToward(cat.group.rotation.y,Math.atan2(dx,dz),dt*6);
-  cat.group.position.set(b.x,Math.abs(Math.sin(t*9))*0.03*(sp>0.2?1:0),b.z);
-  cat.tail.rotation.z=Math.sin(t*2.4)*0.35;
+  if(cat.mixer&&qualityMode!=="low"){
+    /* v8.4: kot 3D z animacjami szkieletowymi/nodowymi (Kenney Cube Pets CC0) */
+    cat.group.position.set(b.x,b.y||0,b.z);
+    const anim=sp<0.15?"idle":sp<1.35?"walk":"run";
+    if(cat.curAnim!==anim&&cat.actions[anim]){
+      const prev=cat.actions[cat.curAnim];
+      cat.actions[anim].reset().fadeIn(0.25).play();
+      if(prev)prev.fadeOut(0.25);
+      cat.curAnim=anim;
+    }
+    cat.mixer.update(dt);
+  }else{
+    cat.group.position.set(b.x,Math.abs(Math.sin(t*9))*0.03*(sp>0.2?1:0),b.z);
+    cat.tail.rotation.z=Math.sin(t*2.4)*0.35;
+  }
 }
 
 /* ---------- STEROWANIE / KAMERA ---------- */
@@ -2400,6 +2571,15 @@ Object.assign(window.G3D,{
   playerPos(){return {x:player.body.x,z:player.body.z,heading:player.heading};},
   restorePos,
   pedestrians:pedestrianInfo,
+  characters(){const sample=pedestrians.find(p=>p.c.modelRoot);
+    return {ready:char3dReady,failed:char3dFailed,
+    ped3d:pedestrians.filter(p=>p.c.modelRoot&&p.c.modelRoot.visible).length,
+    pedModels:pedestrians.filter(p=>p.c.modelRoot).length,
+    pedScale:sample?+sample.c.modelRoot.children[0].scale.y.toFixed(3):null,
+    pedHeight:sample?sample.c.height:null,
+    pedAnims:sample?Object.keys(sample.c.actions||{}):[],
+    cat3d:!!(cat&&cat.mixer&&qualityMode!=="low"),
+    catAnims:cat&&cat.actions?Object.keys(cat.actions):[]};},
   /* v8.2: diagnostyka wydajności (?perf=1 pokazuje licznik FPS) */
   perf(){
     const info=renderer?renderer.info:null;
