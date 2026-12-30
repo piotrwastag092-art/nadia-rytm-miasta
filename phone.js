@@ -1158,6 +1158,13 @@ function screenSettings(){
         <button class="phBtn small" data-act="cycleMode">${(N().MODES[S().mode]||{}).label||"fabuła"} ⇄</button></div>
       <div class="row"><span>jakość grafiki</span>
         <button class="phBtn small" data-act="cycleQuality">${({auto:"auto",low:"niska",medium:"średnia",high:"wysoka",ultra:"ultra"})[(N().loadSettings()||{}).quality||"auto"]} ⇄</button></div>
+      <h3 class="phH">zapis gry 💾</h3>
+      <div class="row"><span>eksport zapisu (JSON)</span>
+        <button class="phBtn small" data-act="exportSave">pobierz ⬇</button></div>
+      <div class="row"><span>import zapisu</span>
+        <button class="phBtn small" data-act="importSave">wczytaj plik ⬆</button></div>
+      <input type="file" id="importSaveFile" accept=".json,application/json" style="display:none">
+      <p class="phHint">dzień ${S().day} · tryb ${(N().MODES[S().mode]||{}).label||"fabuła"} — błędny plik nie ruszy bieżącego zapisu, a przed importem robię kopię bezpieczeństwa.</p>
       <h3 class="phH">tapeta</h3>
       <div class="wallRow">${walls.map(w=>
         `<img src="${w}" alt="" data-act="setWallpaper" data-arg="${w}"
@@ -1410,6 +1417,30 @@ document.addEventListener("click",e=>{
       renderScreen();break;}
     case "setWallpaper":p.wallpaper=arg;N().save();renderScreen();
       N().toast("tapeta ustawiona ✨");break;
+    case "exportSave":{
+      const blob=new Blob([N().exportSave()],{type:"application/json"});
+      const a=document.createElement("a");
+      a.href=URL.createObjectURL(blob);
+      a.download="nadia-zapis-dzien"+S().day+".json";
+      document.body.appendChild(a);a.click();a.remove();
+      setTimeout(()=>URL.revokeObjectURL(a.href),4000);
+      ding(1174);N().toast("zapis pobrany 💾 trzymaj go bezpiecznie");
+      break;}
+    case "importSave":{
+      const inp=$("importSaveFile");
+      if(inp)inp.click();
+      break;}
+  }
+});
+document.addEventListener("change",e=>{
+  if(e.target&&e.target.id==="importSaveFile"&&e.target.files&&e.target.files[0]){
+    const file=e.target.files[0];
+    file.text().then(text=>{
+      const res=N().importSave(text);
+      if(res.ok){ding(1318);renderScreen();}
+      else N().toast("import nie wyszedł: "+res.error+" — bieżący zapis bez zmian");
+    }).catch(()=>N().toast("nie udało się odczytać pliku zapisu"));
+    e.target.value="";
   }
 });
 document.addEventListener("keydown",e=>{

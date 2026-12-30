@@ -11,6 +11,8 @@ import {
   OUTFIT3D, groundHeightAt, GRAVITY,
   PED_ROUTES, routeLength, routePoint, pedCountForPreset,
   snapShadowCenter, validatePos3D,
+  lightStateAt, spawnVehicle, stepVehicle, makeTram, stepTram,
+  trafficCountForPreset, NPC_SCHEDULE, npcLocationAt, npcAtLocation, npcActivityAt,
 } from "../sim-core.js";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -310,6 +312,94 @@ ok(near(turnToward(0, 0.1, 0.3), 0.1), "turnToward cel w zasięgu");
   const lic=readFileSync(join(ROOT,"assets/models/LICENCES.md"),"utf8");
   ok(lic.includes("Animated Characters Protagonists")&&lic.includes("Cube Pets")&&lic.includes("CC0"),
     "v8.4: licencje modeli postaci udokumentowane");
+}
+
+
+/* ---------- v8.5: ruch uliczny, sygnalizacja, tramwaje ---------- */
+{
+  ok(lightStateAt(0).ew==="green"&&lightStateAt(0).ns==="red","v8.5: światła EW zielone na starcie cyklu");
+  ok(lightStateAt(15).ew==="yellow","v8.5: żółte EW");
+  ok(lightStateAt(20).ns==="green"&&lightStateAt(20).pedCrossEW===true,"v8.5: NS zielone, piesi przez EW");
+  ok(lightStateAt(17.5).ew==="red"&&lightStateAt(17.5).ns==="red","v8.5: wszystko czerwone między fazami");
+  ok(lightStateAt(37).ew==="green","v8.5: cykl świateł się zawija");
+  ok(trafficCountForPreset("low")===4&&trafficCountForPreset("ultra")===16,
+    "v8.5: liczba pojazdów wg jakości");
+  const green={ew:"green",ns:"green"};
+  let v=spawnVehicle({approach:0,turn:"straight",kind:"car",rng:()=>0.5});
+  ok(v.z===5&&v.axis==="ew","v8.5: pas prawostronny EW z=+5");
+  for(let t=0;t<40;t+=1/30)stepVehicle(v,1/30,{light:green,others:[],obstacles:[]});
+  ok(v.done&&Math.abs(v.z-5)<0.6,"v8.5: auto przejeżdża prosto przez miasto");
+  v=spawnVehicle({approach:0,turn:"right",kind:"car",rng:()=>0.5});
+  for(let t=0;t<45;t+=1/30)stepVehicle(v,1/30,{light:green,others:[],obstacles:[]});
+  ok(v.done&&v.z>40&&Math.abs(v.x+5)<1.2,"v8.5: skręt w prawo na pas południowy x=-5");
+  v=spawnVehicle({approach:2,turn:"left",kind:"car",rng:()=>0.5});
+  for(let t=0;t<45;t+=1/30)stepVehicle(v,1/30,{light:green,others:[],obstacles:[]});
+  ok(v.done&&v.z>40,"v8.5: skręt w lewo kończy trasę");
+  /* czerwone światło: auto NS zatrzymuje się przed linią */
+  v=spawnVehicle({approach:1,turn:"straight",kind:"car",rng:()=>0.5});
+  v.x=5;v.z=24;v.speed=8;
+  for(let t=0;t<12;t+=1/30)stepVehicle(v,1/30,{light:{ew:"green",ns:"red"},others:[],obstacles:[]});
+  ok(v.speed===0&&v.z>8.8&&v.z<13,"v8.5: hamowanie przed czerwonym (z="+v.z.toFixed(1)+")");
+  /* pieszy na drodze */
+  v=spawnVehicle({approach:0,turn:"straight",kind:"car",rng:()=>0.5});
+  v.x=0;v.z=5;v.speed=9;v.passedStop=true;v.wp=2;
+  for(let t=0;t<6;t+=1/30)stepVehicle(v,1/30,{light:green,others:[],obstacles:[{x:14,z:5,r:0.35}]});
+  ok(v.speed===0&&v.x<12,"v8.5: hamowanie przed pieszym");
+  /* pojazd z przodu */
+  const lead=spawnVehicle({approach:0,turn:"straight",kind:"car",rng:()=>0.5});
+  lead.x=20;lead.z=5;lead.speed=0;lead.passedStop=true;lead.wp=2;lead.cruise=0;
+  v=spawnVehicle({approach:0,turn:"straight",kind:"car",rng:()=>0.5});
+  v.x=0;v.z=5;v.speed=9;v.passedStop=true;v.wp=2;
+  for(let t=0;t<8;t+=1/30)stepVehicle(v,1/30,{light:green,others:[lead],obstacles:[]});
+  ok(v.speed<0.5&&v.x<17,"v8.5: trzymanie odstępu za pojazdem");
+  /* autobus tylko prosto, dłuższy */
+  const bus=spawnVehicle({approach:0,kind:"bus",rng:()=>0.99});
+  ok(bus.kind==="bus"&&bus.turn==="straight"&&bus.length>9,"v8.5: autobus prosto, długi");
+  /* tramwaj: przystanki i zawracanie */
+  const tr=makeTram(1);let dwells=0,prev=0;
+  for(let t=0;t<120;t+=1/30){stepTram(tr,1/30,{light:lightStateAt(t),obstacles:[]});
+    if(tr.dwell>0&&prev<=0)dwells++;prev=tr.dwell;}
+  ok(dwells>=3,"v8.5: tramwaj zatrzymuje się na przystankach ("+dwells+")");
+  const g3d=readFileSync(join(ROOT,"game3d.js"),"utf8");
+  ok(g3d.includes("buildTrafficLights")&&g3d.includes("buildVehicles")&&g3d.includes("updateTraffic"),
+    "v8.5: sygnalizacja i pojazdy w świecie 3D");
+  ok(g3d.includes("trafficInfo")&&g3d.includes("traffic:trafficInfo"),
+    "v8.5: diagnostyka G3D.traffic()");
+  ok(g3d.includes("pedCrossNS")&&g3d.includes("pedCrossEW"),
+    "v8.5: piesi czekają na przejściach przy skrzyżowaniu");
+  ok(g3d.includes("buildTramStops"),"v8.5: przystanki tramwajowe w mieście");
+}
+
+/* ---------- v8.5: harmonogramy NPC + eksport/import zapisu ---------- */
+{
+  ok(npcLocationAt("julia",9)==="artiaRec","v8.5: Julia rano na recepcji Artii");
+  ok(npcLocationAt("basia",12)==="cafe","v8.5: Basia w południe w kawiarni");
+  ok(npcLocationAt("piotrek",18)==="bulwary","v8.5: Piotrek wieczorem na bulwarach");
+  ok(npcLocationAt("maja",21)==="theatre","v8.5: Maja wieczorem w teatrze");
+  ok(npcLocationAt("julia",3)===null,"v8.5: nocą NPC poza planem (dom)");
+  ok(npcAtLocation("artia",16)==="maja","v8.5: kto w Artii o 16");
+  ok(npcActivityAt("maja","artia")==="dance"&&npcActivityAt("basia","cafe")==="sit",
+    "v8.5: aktywności NPC wg miejsca");
+  const game=readFileSync(join(ROOT,"game.js"),"utf8");
+  /* tabela w game.js musi być identyczna z sim-core (jedno źródło prawdy) */
+  const m=game.match(/const NPC_SCHEDULE=(\{[\s\S]*?\n\});/);
+  ok(!!m,"v8.5: NPC_SCHEDULE w game.js");
+  if(m){
+    const fromGame=eval("("+m[1]+")");
+    ok(JSON.stringify(fromGame)===JSON.stringify(NPC_SCHEDULE),
+      "v8.5: harmonogramy game.js == sim-core.js");
+  }
+  ok(game.includes("function exportSave()")&&game.includes("function importSave("),
+    "v8.5: eksport/import zapisu w game.js");
+  ok(game.includes("SAVE_FORMAT_VERSION")&&game.includes("validateImportedState"),
+    "v8.5: wersjonowanie i walidacja importu");
+  ok(game.includes("backup-before-import"),
+    "v8.5: kopia bezpieczeństwa przed importem");
+  const phone=readFileSync(join(ROOT,"phone.js"),"utf8");
+  ok(phone.includes("exportSave")&&phone.includes("importSaveFile"),
+    "v8.5: eksport/import w ustawieniach telefonu");
+  const html=readFileSync(join(ROOT,"index.html"),"utf8");
+  ok(html.includes("?v=85"),"v8.5: cache-busting ?v=85");
 }
 
 console.log(`\nsmoke: ${passed} OK, ${failed} błędów`);

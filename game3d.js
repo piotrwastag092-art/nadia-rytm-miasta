@@ -9,7 +9,9 @@ import {CHAR_MODELS,CHAR_SKINS} from "./assets/characters/char-models.js";
 import {clamp,lerp,angleDelta,turnToward,makeBody,stepBody,jump,collideAll,
         stepProp,pushProp,messCount,OUTFIT3D,groundHeightAt,
         PED_ROUTES,routeLength,routePoint,pedCountForPreset,
-        snapShadowCenter,validatePos3D} from "./sim-core.js";
+        snapShadowCenter,validatePos3D,
+        lightStateAt,spawnVehicle,stepVehicle,makeTram,stepTram,
+        trafficCountForPreset,npcActivityAt} from "./sim-core.js";
 
 const N=()=>window.NADIA;
 const $=id=>document.getElementById(id);
@@ -53,10 +55,10 @@ let composer=null,gtaoPass=null,bloomPass=null,postReady=false,postLevel=2;
    (w połowie rozdzielczości), zasięg widoczności i cieni wg presetu,
    Auto dynamicznie skaluje rozdzielczość wg czasu klatki. */
 const QUALITY_PRESETS={
-  low:   {pixelRatio:1,   shadows:false,shadowSize:1024,post:0,antialias:false,pedestrians:6, viewDist:58, shadowDist:0,  aniso:1},
-  medium:{pixelRatio:1.25,shadows:true, shadowSize:1024,post:1,antialias:true, pedestrians:10,viewDist:78, shadowDist:46, aniso:2},
-  high:  {pixelRatio:1.5, shadows:true, shadowSize:2048,post:2,antialias:true, pedestrians:16,viewDist:112,shadowDist:62, aniso:4},
-  ultra: {pixelRatio:2,   shadows:true, shadowSize:2048,post:2,antialias:true, pedestrians:24,viewDist:155,shadowDist:80, aniso:8},
+  low:   {pixelRatio:1,   shadows:false,shadowSize:1024,post:0,antialias:false,pedestrians:6, vehicles:4, viewDist:58, shadowDist:0,  aniso:1},
+  medium:{pixelRatio:1.25,shadows:true, shadowSize:1024,post:1,antialias:true, pedestrians:10,vehicles:7,viewDist:78, shadowDist:46, aniso:2},
+  high:  {pixelRatio:1.5, shadows:true, shadowSize:2048,post:2,antialias:true, pedestrians:16,vehicles:11,viewDist:112,shadowDist:62, aniso:4},
+  ultra: {pixelRatio:2,   shadows:true, shadowSize:2048,post:2,antialias:true, pedestrians:24,vehicles:16,viewDist:155,shadowDist:80, aniso:8},
 };
 let dynScale=0.85;      /* dynamiczna rozdzielczość tylko w trybie Auto */
 let autoStep=0;         /* 0=pełny preset, 1=bez GTAO, 2=bez cieni (tylko Auto) */
@@ -109,6 +111,7 @@ function setQuality(level){
     cur.quality=level;localStorage.setItem("nadia-settings-v1",JSON.stringify(cur));}catch(e){}
   if(level!=="low"&&!postReady&&renderer&&scene&&camera)initPost();
   if(level!=="low")ensureChar3D(); /* v8.4: modele 3D pieszych/kota (nie na Niskiej) */
+  vehicleDensityT=0; /* v8.5: gęstość ruchu od razu wg nowej jakości */
   return applyQuality();
 }
 function getQuality(){
@@ -132,7 +135,8 @@ function updatePerfOverlay(){
   perfEl.textContent=Math.round(fpsEMA)+" FPS · "+i.render.calls+" draw · "+
     Math.round(i.render.triangles/1000)+"k tri · PR "+renderer.getPixelRatio().toFixed(2)+
     " · "+qualityMode+(qualityMode==="auto"?" x"+dynScale.toFixed(2)+" s"+autoStep:"")+
-    " · piesi "+pedestrianInfo().visible+"/"+pedestrianInfo().target;
+    " · piesi "+pedestrianInfo().visible+"/"+pedestrianInfo().target+
+    " · auta "+trafficInfo().visible+"/"+trafficInfo().target+" · światła "+trafficInfo().light;
 }
 function showErr3D(err){let b=document.getElementById("err3d");
   if(!b){b=document.createElement("div");b.id="err3d";
@@ -1128,12 +1132,45 @@ function buildArtia(g){
 function buildCity(g){
   floorPlane(g,340,170,texMat("grass",60,32,1,grassTex),10,0,-0.05);
   floorPlane(g,124,104,texMat("concrete-paving",42,36,0.94,paveTex),2,0,-0.02);
-  const asphalt=texMat("asphalt",36,3,0.96,()=>paveTex(),0xbfc3c9);
-  box(g,122,0.04,8.4,asphalt,1,0.0,0,{shadow:false});
-  box(g,8.4,0.04,102,texMat("asphalt",3,36,0.96,()=>paveTex(),0xbfc3c9),0,0.0,0,{shadow:false});
+  /* v8.5: ulice poszerzone pod ruch kołowy — pasy aut z/x=±5,
+     tory tramwajowe w środku (z=±2.1), chodniki od ±6.4 */
+  const asphalt=texMat("asphalt",36,4,0.96,()=>paveTex(),0xbfc3c9);
+  box(g,122,0.04,12.8,asphalt,1,0.0,0,{shadow:false});
+  box(g,12.8,0.04,102,texMat("asphalt",4,36,0.96,()=>paveTex(),0xbfc3c9),0,0.0,0,{shadow:false});
   const lineM=MAT(0xf2f2f2,0.8);
-  for(let x=-56;x<60;x+=4)box(g,2,0.05,0.22,lineM,x,0.01,0,{shadow:false});
-  for(let z=-48;z<50;z+=4)if(Math.abs(z)>6)box(g,0.22,0.05,2,lineM,0,0.01,z,{shadow:false});
+  for(let x=-56;x<60;x+=4)if(Math.abs(x)>8)box(g,2,0.05,0.22,lineM,x,0.01,0,{shadow:false});
+  for(let z=-48;z<50;z+=4)if(Math.abs(z)>8)box(g,0.22,0.05,2,lineM,0,0.01,z,{shadow:false});
+  /* linie oddzielające pas aut od torowiska i krawędzie jezdni —
+     z przerwą na skrzyżowaniu (bez białej siatki w środku) */
+  for(const s of[-1,1])for(const e of[-1,1]){
+    box(g,52,0.05,0.16,lineM,e*34,0.01,s*3.85,{shadow:false});
+    box(g,0.16,0.05,42,lineM,s*3.85,0.01,e*29,{shadow:false});
+    box(g,52,0.06,0.3,MAT(0x9aa0a8,0.9),e*34,0.02,s*6.55,{shadow:false});
+    box(g,0.3,0.06,42,MAT(0x9aa0a8,0.9),s*6.55,0.02,e*29,{shadow:false});
+  }
+  /* przejścia dla pieszych (zebra): skrzyżowanie + zebry przy x=±29, z=±30 */
+  const zebraTex=canvasTex("zebra",256,32,(c,w,h)=>{
+    c.clearRect(0,0,w,h);c.fillStyle="rgba(245,245,245,0.9)";
+    for(let i=0;i<12;i++)c.fillRect(3+i*21,2,11,h-4);});
+  zebraTex.wrapS=zebraTex.wrapT=THREE.ClampToEdgeWrapping;
+  const zebraMat=new THREE.MeshStandardMaterial({map:zebraTex,transparent:true,roughness:0.85,
+    polygonOffset:true,polygonOffsetFactor:-1});
+  const zebra=(cx,cz,alongX)=>{
+    /* pasy w poprzek kierunku chodzenia; rozmiar: szerokość jezdni x 2.6 */
+    const m=plane(g,12.4,2.6,zebraMat,cx,0.03,cz,
+      {rx:-Math.PI/2,rz:alongX?0:Math.PI/2});
+    m.castShadow=false;m.receiveShadow=true;};
+  for(const s of[-1,1]){
+    zebra(s*7.4,0,false);   /* przez ulicę poziomą przy skrzyżowaniu */
+    zebra(0,s*7.4,true);    /* przez ulicę pionową przy skrzyżowaniu */
+    zebra(s*29,0,false);    /* zebra niesygnalizowana EW */
+    zebra(0,s*30,true);     /* zebra niesygnalizowana NS */
+    /* linie zatrzymania przed przejściami przy skrzyżowaniu */
+    box(g,0.45,0.055,2.2,lineM,-8.8,0.015,5,{shadow:false});
+    box(g,0.45,0.055,2.2,lineM,8.8,0.015,-5,{shadow:false});
+    box(g,2.2,0.055,0.45,lineM,5,0.015,8.8,{shadow:false});
+    box(g,2.2,0.055,0.45,lineM,-5,0.015,-8.8,{shadow:false});
+  }
   /* tory tramwajowe */
   for(const dz of[-2.1,2.1])for(const off of[-0.72,0.72])
     box(g,116,0.06,0.09,MAT(0x9aa2ac,0.35,0.8),0,0.02,dz+off,{shadow:false});
@@ -1283,12 +1320,12 @@ function buildCity(g){
     [-52,-30,9,9,15,"#b8bcc2"],[34,-34,10,9,11,"#c2b49a"],[-8,-20,8,7,9,"#d0bfa8"]];
   for(const [x,z,w,d,h,c] of fill)building(g,x,z,w,d,h,c,null,"#000",z>0?-1:1);
   /* latarnie wzdłuż ulic */
-  for(let x=-52;x<=56;x+=13){lampPost(g,x,5.2,x%26===0);lampPost(g,x,-5.2,false);}
-  for(let z=-44;z<=44;z+=13){if(Math.abs(z)>7){lampPost(g,5.2,z,false);lampPost(g,-5.2,z,z%26===0);}}
+  for(let x=-52;x<=56;x+=13){lampPost(g,x,7.0,x%26===0);lampPost(g,x,-7.0,false);}
+  for(let z=-44;z<=44;z+=13){if(Math.abs(z)>9){lampPost(g,7.0,z,false);lampPost(g,-7.0,z,z%26===0);}}
   /* drzewa — instancing */
   const treePos=[];
   const treeZones=[[-46,-20,14,42,26],[22,46,22,46,20],[52,60,-46,46,16],[-56,-8,6,10,8],
-    [-56,56,-10,-6,10],[84,102,-30,40,10],[-20,20,42,48,8]];
+    [-56,56,-12,-7.6,10],[84,102,-30,40,10],[-20,20,42,48,8]];
   for(const [x0,x1,z0,z1,n] of treeZones)
     for(let i=0;i<n;i++)treePos.push([x0+Math.random()*(x1-x0),z0+Math.random()*(z1-z0),
       0.85+Math.random()*0.6]);
@@ -1324,8 +1361,24 @@ function buildCity(g){
     box(g,2.2,0.12,0.6,texMat("wood-floor",2,1,0.8,woodTex),bx,0.5,bz,{ry,collide:true});
     box(g,2.2,0.5,0.1,texMat("wood-floor",2,1,0.8,woodTex),bx-Math.sin(ry)*0.28,0.85,bz-Math.cos(ry)*0.28,{ry});
   }
-  /* tramwaj */
-  tram=new THREE.Group();
+  /* v8.5: dwa tramwaje (oba kierunki), przystanki, sygnalizacja */
+  buildTrams(g);
+  buildTrafficLights(g);
+  buildTramStops(g);
+  buildVehicles(g);
+}
+
+/* ---------- v8.5: RUCH ULICZNY, SYGNALIZACJA, TRAMWAJE ----------
+   Logika czysta w sim-core.js (lightStateAt/spawnVehicle/stepVehicle/
+   stepTram); tu tylko modele proceduralne (bez zewnętrznych zasobów —
+   zero problemów licencyjnych) i synchronizacja z sceną.
+   Gęstość wg jakości i pory dnia, ukrywanie odległych pojazdów. */
+const vehicleLightMats=[]; /* reflektory/tylne: natężenie wg nocy */
+let trafficT=0,trafficLightState=lightStateAt(0);
+const vehicles=[];let vehicleTarget=7,vehicleDensityT=0;
+const trams=[];
+function buildTramMesh(dir){
+  const tram=new THREE.Group();
   const tramBody=MAT(0xd83a2e,0.45,0.3);
   box(tram,11,2.7,2.5,tramBody,0,1.85,0);
   box(tram,11.1,0.6,2.55,MAT(0xf2f2f2,0.5),0,0.85,0);
@@ -1337,11 +1390,260 @@ function buildCity(g){
   for(const dx of[-3.8,3.8])for(const dz of[-0.72,0.72])
     cyl(tram,0.42,0.42,0.18,MAT(0x222228,0.6),dx,0.42,dz,{rx:Math.PI/2});
   cyl(tram,0.035,0.035,2.4,MAT(0x333338,0.5,0.6),0,4.4,0,{rz:0.5});
-  plane(tram,2.6,0.62,new THREE.MeshStandardMaterial({map:signTex("17 CENTRUM","#181818","#ffd166"),
-    emissive:0xffffff,emissiveMap:signTex("17 CENTRUM","#181818","#ffd166"),emissiveIntensity:0.5}),
-    5.56,2.5,0,{ry:Math.PI/2});
+  for(const e of[-1,1]){
+    plane(tram,2.6,0.62,new THREE.MeshStandardMaterial({map:signTex("17 CENTRUM","#181818","#ffd166"),
+      emissive:0xffffff,emissiveMap:signTex("17 CENTRUM","#181818","#ffd166"),emissiveIntensity:0.5}),
+      e*5.56,2.5,0,{ry:e>0?Math.PI/2:-Math.PI/2});
+    /* reflektory tramwaju */
+    const hm=new THREE.MeshStandardMaterial({color:0xfff6d8,emissive:0xffeeb0,emissiveIntensity:0.4});
+    vehicleLightMats.push(hm);
+    box(tram,0.08,0.28,1.5,hm,e*5.55,1.15,0,{shadow:false});
+  }
   tram.userData.noCull=true;tram.traverse(n=>n.userData.noCull=true);
-  tram.position.set(-40,0,2.1);g.add(tram);
+  return tram;
+}
+function buildTrams(g){
+  for(const dir of[1,-1]){
+    const mesh=buildTramMesh(dir);
+    const state=makeTram(dir);
+    state.x=dir>0?-40:34;state.speed=6;
+    mesh.position.set(state.x,0,state.z);
+    g.add(mesh);
+    trams.push({state,mesh});
+  }
+  tram=trams[0].mesh;
+}
+function buildTramStops(g){
+  /* przystanki przy torach: znak, wiata i ławka na chodniku */
+  for(const [sx,sz,label] of[[-26,7.6,"PRZYSTANEK · 17"],[18,-7.6,"PRZYSTANEK · 17"],
+      [18,7.6,"PRZYSTANEK · 17"],[-26,-7.6,"PRZYSTANEK · 17"]]){
+    cyl(g,0.05,0.05,3.0,MAT(0x3a4048,0.5,0.6),sx-3.4,1.5,sz,{collide:true});
+    plane(g,2.2,0.55,new THREE.MeshStandardMaterial({map:signTex(label,"#8a1420","#ffffff"),
+      emissive:0xffffff,emissiveMap:signTex(label,"#8a1420","#ffffff"),emissiveIntensity:0.35,side:THREE.DoubleSide}),
+      sx-3.4,2.85,sz);
+    box(g,5.4,0.12,1.7,MAT(0x4a5058,0.6,0.3),sx,2.55,sz);
+    for(const dx of[-2.5,2.5])cyl(g,0.05,0.05,2.55,MAT(0x3a4048,0.5,0.6),sx+dx,1.27,sz+0.7,{collide:true});
+    box(g,4.6,0.1,0.55,texMat("wood-floor",2,1,0.8,woodTex),sx,0.55,sz+0.35,{collide:true});
+    box(g,5.6,0.14,0.5,MAT(0xd8b13a,0.8),sx,0.07,sz>0?6.85:-6.85,{shadow:false});
+  }
+}
+const signalMats={
+  ew:{red:null,yellow:null,green:null},
+  ns:{red:null,yellow:null,green:null},
+  ped:{red:null,green:null},
+};
+function buildTrafficLights(g){
+  /* sygnalizatory na 4 narożnikach: głowice EW/NS + piesze.
+     Lampy jako InstancedMesh ze wspólnymi materiałami (8 draw calli
+     zamiast 32) — wydajność z v8.2 zostaje pod kontrolą. */
+  const poleM=MAT(0x2c3036,0.5,0.6),boxM=MAT(0x1c1f24,0.6,0.3);
+  const lampMat=color=>new THREE.MeshStandardMaterial(
+    {color:0x0a0a0a,emissive:color,emissiveIntensity:0.02,roughness:0.35});
+  for(const axis of["ew","ns"]){
+    signalMats[axis].red=lampMat(0xff2a1e);
+    signalMats[axis].yellow=lampMat(0xffb020);
+    signalMats[axis].green=lampMat(0x22dd55);
+  }
+  signalMats.ped.red=lampMat(0xff2a1e);
+  signalMats.ped.green=lampMat(0x22dd55);
+  const lampPos={}; /* "ew:red" -> [[x,y,z],...] */
+  const addLamp=(axis,color,x,y,z)=>{
+    const k=axis+":"+color;
+    (lampPos[k]=lampPos[k]||[]).push([x,y,z]);
+  };
+  for(const [cx,cz] of[[7.3,7.3],[-7.3,-7.3],[7.3,-7.3],[-7.3,7.3]]){
+    const grp=new THREE.Group();grp.position.set(cx,0,cz);g.add(grp);
+    cyl(grp,0.06,0.07,3.6,poleM,0,1.8,0,{collide:false});
+    addCollider(cx,cz,0.35,0.35);
+    for(const axis of["ew","ns"]){
+      const hx=axis==="ew"?-Math.sign(cx)*0.28:0,hz=axis==="ns"?-Math.sign(cz)*0.28:0;
+      box(grp,0.34,1.05,0.34,boxM,hx,3.15,hz);
+      const off=0.19;
+      const lx=cx+hx+(axis==="ew"?-Math.sign(cx)*off:0);
+      const lz=cz+hz+(axis==="ns"?-Math.sign(cz)*off:0);
+      addLamp(axis,"red",lx,3.48,lz);
+      addLamp(axis,"yellow",lx,3.15,lz);
+      addLamp(axis,"green",lx,2.82,lz);
+    }
+    box(grp,0.3,0.62,0.3,boxM,Math.sign(cx)*0.3,2.2,Math.sign(cz)*0.3);
+    addLamp("ped","red",cx+Math.sign(cx)*0.3,2.36,cz+Math.sign(cz)*0.48);
+    addLamp("ped","green",cx+Math.sign(cx)*0.3,2.05,cz+Math.sign(cz)*0.48);
+  }
+  const lampGeo=new THREE.SphereGeometry(0.13,10,8);
+  const dummy=new THREE.Object3D();
+  for(const k of Object.keys(lampPos)){
+    const [axis,color]=k.split(":");
+    const pts=lampPos[k];
+    const inst=new THREE.InstancedMesh(lampGeo,signalMats[axis][color],pts.length);
+    pts.forEach(([x,y,z],i)=>{
+      dummy.position.set(x,y,z);dummy.rotation.set(0,0,0);dummy.scale.setScalar(1);
+      dummy.updateMatrix();inst.setMatrixAt(i,dummy.matrix);
+    });
+    inst.castShadow=false;inst.userData.noCull=true;
+    g.add(inst);
+  }
+}
+const CAR_COLORS=[0xc8ccd2,0x2a2e36,0x8a1420,0x1d4a7a,0xe8e4da,0x3a6b4f,0xd86a20,0x5a4a7a];
+function buildVehicleMesh(kind,colorIdx){
+  const grp=new THREE.Group();grp.userData.noCull=true;
+  const isBus=kind==="bus";
+  const L=isBus?9.2:4.3,W=isBus?2.3:1.85;
+  const taxi=!isBus&&colorIdx===6;
+  const paint=new THREE.MeshStandardMaterial({
+    color:isBus?0x1d7a6b:taxi?0xf2c018:CAR_COLORS[colorIdx%CAR_COLORS.length],
+    roughness:0.32,metalness:0.55});
+  const glass=new THREE.MeshStandardMaterial({color:0x18242e,roughness:0.12,metalness:0.7,
+    emissive:0x2a4256,emissiveIntensity:0.35});
+  const darkM=MAT(0x1a1c20,0.7);
+  const bodyH=isBus?1.9:0.62,bodyY=isBus?1.55:0.62;
+  const body=box(grp,W,bodyH,L,paint,0,bodyY,0);
+  if(isBus){
+    box(grp,W*1.01,0.85,L*0.92,glass,0,2.05,0);
+    box(grp,W*0.94,0.16,L*0.96,MAT(0xe8e4da,0.5),0,2.95,0);
+    plane(grp,1.7,0.42,new THREE.MeshStandardMaterial({map:signTex("175 CENTRUM","#181818","#ffb020"),
+      emissive:0xffffff,emissiveMap:signTex("175 CENTRUM","#181818","#ffb020"),emissiveIntensity:0.6}),
+      0,2.62,L/2+0.02);
+  }else{
+    const cabin=box(grp,W*0.86,0.55,L*0.52,glass,0,1.18,-L*0.04);
+    box(grp,W*0.8,0.09,L*0.44,paint,0,1.49,-L*0.04);
+    if(taxi)box(grp,0.62,0.2,0.3,new THREE.MeshStandardMaterial({color:0xfff2b0,
+      emissive:0xffdf70,emissiveIntensity:0.7}),0,1.64,-L*0.04);
+    cabin.castShadow=true;
+  }
+  body.castShadow=true;
+  /* reflektory i tylne światła (paski = mniej draw calli) */
+  const hm=new THREE.MeshStandardMaterial({color:0xfff6d8,emissive:0xffeeb0,emissiveIntensity:0.35});
+  const tm=new THREE.MeshStandardMaterial({color:0x7a0d12,emissive:0xff2018,emissiveIntensity:0.3});
+  vehicleLightMats.push(hm,tm);
+  box(grp,W*0.78,0.17,0.07,hm,0,isBus?0.95:0.72,L/2+0.02,{shadow:false});
+  box(grp,W*0.82,0.15,0.07,tm,0,isBus?1.05:0.78,-L/2-0.02,{shadow:false});
+  /* koła: osie jako walce (2 draw calle, obrót = jazda) */
+  const wheels=[];
+  for(const wz of[L*0.33,-L*0.33]){
+    const axle=new THREE.Group();axle.position.set(0,isBus?0.5:0.34,wz);grp.add(axle);
+    const wheel=cyl(axle,isBus?0.5:0.34,isBus?0.5:0.34,W*1.04,darkM,0,0,0,{rz:Math.PI/2,seg:14});
+    wheel.castShadow=false;
+    wheels.push(axle);
+  }
+  grp.traverse(n=>n.userData.noCull=true);
+  return {grp,wheels,paint};
+}
+function buildVehicles(g){
+  const max=trafficCountForPreset("ultra");
+  for(let i=0;i<max;i++){
+    const state=spawnVehicle({});
+    const {grp,wheels,paint}=buildVehicleMesh(state.kind,state.color);
+    grp.userData.kind=state.kind;
+    grp.position.set(state.x,0,state.z);
+    g.add(grp);
+    vehicles.push({state,mesh:grp,wheels,paint,respawnT:0});
+  }
+  /* rozrzuć pojazdy po mieście symulacją wstępną (bez zatorów na starcie) */
+  for(let t=0;t<50;t+=0.1)stepTraffic(0.1,true);
+}
+function respawnVehicle(v){
+  for(let tries=0;tries<6;tries++){
+    const s=spawnVehicle({});
+    const blocked=vehicles.some(o=>o!==v&&o.state&&!o.state.done&&
+      Math.hypot(o.state.x-s.x,o.state.z-s.z)<13);
+    if(blocked&&tries<5)continue;
+    v.state=s;
+    /* rodzaj/kolor mogą się zmienić: przebuduj mesh tylko przy zmianie rodzaju */
+    if(v.mesh.userData.kind!==s.kind){
+      const parent=v.mesh.parent;
+      const {grp,wheels,paint}=buildVehicleMesh(s.kind,s.color);
+      if(parent){parent.remove(v.mesh);parent.add(grp);}
+      v.mesh=grp;v.wheels=wheels;v.paint=paint;
+    }else if(s.kind==="car"){
+      v.paint.color.set(s.color===6?0xf2c018:CAR_COLORS[s.color%CAR_COLORS.length]);
+    }
+    v.mesh.userData.kind=s.kind;
+    return;
+  }
+}
+function trafficObstacles(){
+  const obs=[];
+  if(started&&player&&!playerIndoors())
+    obs.push({x:player.body.x,z:player.body.z,r:0.4});
+  for(const ped of pedestrians){
+    if(!ped.c.root.visible)continue;
+    const x=ped.c.body.x,z=ped.c.body.z;
+    if((Math.abs(z)<7&&Math.abs(x)<62)||(Math.abs(x)<7&&Math.abs(z)<52))
+      obs.push({x,z,r:0.35});
+  }
+  for(const who of Object.keys(npcs)){
+    const c=npcs[who];
+    if(c.root.visible)obs.push({x:c.body.x,z:c.body.z,r:0.35});
+  }
+  return obs;
+}
+function stepTraffic(dt,warmup=false){
+  trafficT+=dt;
+  trafficLightState=lightStateAt(trafficT);
+  const obstacles=warmup?[]:trafficObstacles();
+  const active=vehicles.filter((v,i)=>warmup||i<vehicleTarget);
+  const states=active.map(v=>v.state);
+  for(const tr of trams)
+    stepTram(tr.state,dt,{light:trafficLightState,
+      obstacles:obstacles.concat(states.filter(s=>!s.done))});
+  for(const v of active){
+    if(v.state.done){respawnVehicle(v);continue;}
+    stepVehicle(v.state,dt,{light:trafficLightState,obstacles:
+      obstacles.concat(trams.map(tr=>({x:tr.state.x,z:tr.state.z,r:1.15}))),
+      others:states});
+  }
+}
+function updateTraffic(dt){
+  /* gęstość ruchu: noc/deszcz = mniej aut (jak piesi) */
+  vehicleDensityT-=dt;
+  if(vehicleDensityT<=0){
+    vehicleDensityT=2;
+    const mins=N()&&N().S?N().S.minutes:600,h=mins/60;
+    let d=(h>=7&&h<21)?1:(h>=5&&h<23)?0.65:0.4;
+    if(weatherKind==="rain")d*=0.8;
+    vehicleTarget=Math.max(2,Math.round((qualityPreset().vehicles||7)*d));
+  }
+  stepTraffic(dt);
+  const cx=started&&player?player.body.x:camera.position.x;
+  const cz=started&&player?player.body.z:camera.position.z;
+  const view=qualityPreset().viewDist+25;
+  vehicles.forEach((v,i)=>{
+    const s=v.state;
+    const active=i<vehicleTarget&&!playerIndoors();
+    const dist=Math.hypot(s.x-cx,s.z-cz);
+    v.mesh.visible=active&&dist<view;
+    if(!v.mesh.visible)return;
+    v.mesh.position.set(s.x,0,s.z);
+    v.mesh.rotation.y=s.heading;
+    const wr=s.speed*dt/(s.kind==="bus"?0.5:0.34);
+    for(const w of v.wheels)w.rotation.x+=wr;
+  });
+  for(const tr of trams){
+    tr.mesh.position.set(tr.state.x,0,tr.state.z);
+    tr.mesh.rotation.y=tr.state.dir>0?0:Math.PI;
+    tr.mesh.visible=!playerIndoors()&&
+      Math.hypot(tr.state.x-cx,tr.state.z-cz)<view+30;
+  }
+  /* lampy sygnalizatorów (wspólne materiały instancji) */
+  const L=trafficLightState;
+  for(const axis of["ew","ns"]){
+    const st=L[axis];
+    signalMats[axis].red.emissiveIntensity=st==="red"?1.7:0.02;
+    signalMats[axis].yellow.emissiveIntensity=st==="yellow"?1.7:0.02;
+    signalMats[axis].green.emissiveIntensity=st==="green"?1.7:0.02;
+  }
+  const pedGo=L.pedCrossEW||L.pedCrossNS;
+  signalMats.ped.red.emissiveIntensity=pedGo?0.02:1.6;
+  signalMats.ped.green.emissiveIntensity=pedGo?1.6:0.02;
+}
+function trafficInfo(){
+  return {total:vehicles.length,target:vehicleTarget,
+    visible:vehicles.filter(v=>v.mesh.visible).length,
+    moving:vehicles.filter((v,i)=>i<vehicleTarget&&v.state.speed>0.5).length,
+    buses:vehicles.filter((v,i)=>i<vehicleTarget&&v.state.kind==="bus").length,
+    light:trafficLightState.ew+"/"+trafficLightState.ns,trafficT:Math.round(trafficT),
+    trams:trams.map(tr=>({x:Math.round(tr.state.x),dir:tr.state.dir,
+      speed:+tr.state.speed.toFixed(1),dwell:tr.state.dwell>0}))};
 }
 
 function buildMetro(g){
@@ -1523,6 +1825,7 @@ function updateNPCAnchors(){
     if(!loc){c.root.visible=false;c.anchor=null;continue;}
     if(c.anchor!==loc){
       c.anchor=loc;
+      c.activity=npcActivityAt(who,loc);
       const [x,z]=LOC_POS[loc];
       c.body.x=x+1.6;c.body.z=z+0.8;c.body.y=groundY(c.body.x,c.body.z);
       c.target=null;
@@ -1539,12 +1842,19 @@ function updateNPC(c,dt,t){
     c.heading=turnToward(c.heading,Math.atan2(dx,dz),dt*5);
     c.speed=0;
     if(Math.random()<dt*0.25)c.talkT=1.6;
+  }else if(c.activity==="dance"||c.activity==="train"){
+    /* v8.5: trening/taniec w miejscu wg harmonogramu */
+    c.speed=0;
+    if(!c.action||c.actionT>=c.actionDur){c.action="dance";c.actionT=0;c.actionDur=3.5+Math.random()*2;}
+    c.heading=turnToward(c.heading,c.heading+Math.sin(t*0.7+c.phase)*0.6,dt*2);
   }else{
     c.wanderT-=dt;
     if(!c.target||c.wanderT<=0){
       const [ax,az]=LOC_POS[c.anchor]||[c.body.x,c.body.z];
-      c.target={x:ax+1.6+(Math.random()-0.5)*7,z:az+0.8+(Math.random()-0.5)*7};
+      const spread=(c.activity==="sit"||c.activity==="work"||c.activity==="watch")?2.6:7;
+      c.target={x:ax+1.6+(Math.random()-0.5)*spread,z:az+0.8+(Math.random()-0.5)*spread};
       c.wanderT=6+Math.random()*7;
+      if(spread<3&&Math.random()<0.6)c.talkT=1.8; /* kawa/praca: gesty, telefon */
     }
     const tx=c.target.x-c.body.x,tz=c.target.z-c.body.z,td=Math.hypot(tx,tz);
     if(td<0.4){c.target=null;}
@@ -1700,7 +2010,7 @@ function buildPedestrians(){
     c.spriteMat.color.set(PED_TINTS[i%PED_TINTS.length]);
     c.height=1.56+((i*37)%29)/100; /* 1.56–1.84 m, deterministyczna różnorodność */
     const route=PED_ROUTES[i%PED_ROUTES.length];
-    const ped={c,route,routeLen:routeLength(route),
+    const ped={c,route,routeIdx:i%PED_ROUTES.length,routeLen:routeLength(route),
       dist:(i*53.7)%routeLength(route),dir:i%3===2?-1:1,
       speed:i%5===4?2.35+((i*13)%45)/100:1.05+((i*29)%80)/100, /* spacer 1.05–1.84, co piąty jogging 2.35–2.79 m/s */
       lane:((i*17)%5-2)*0.22,avoidX:0,avoidZ:0,pauseT:0,
@@ -1756,6 +2066,28 @@ function updatePedestrians(dt,t){
         const push=(1.7-d)*0.75;
         avoidTX=dx/d*push;avoidTZ=dz/d*push;
         speedFactor=clamp((d-0.65)/0.9,0.12,1);
+      }
+    }
+    /* v8.5: przejścia dla pieszych — przy skrzyżowaniu czekaj na zielone,
+       na zebrach niesygnalizowanych ustąp nadjeżdżającym autom */
+    {
+      const pt0=routePoint(ped.route,ped.dist);
+      const hdg=pt0.heading+(ped.dir<0?Math.PI:0);
+      const nx2=c.body.x+Math.sin(hdg)*1.1,nz2=c.body.z+Math.cos(hdg)*1.1;
+      const inRoad=(x,z)=>(Math.abs(z)<6.4&&Math.abs(x)<62)||(Math.abs(x)<6.4&&Math.abs(z)<52);
+      if(!inRoad(c.body.x,c.body.z)&&inRoad(nx2,nz2)){
+        const crossNS=Math.abs(nx2)<6.4&&Math.abs(c.body.x)>=6.4;
+        const nearCross=Math.abs(c.body.x)<10||Math.abs(c.body.z)<10;
+        if(nearCross){
+          const go=crossNS?trafficLightState.pedCrossNS:trafficLightState.pedCrossEW;
+          if(!go)speedFactor=0;
+        }else{
+          for(const v of vehicles){
+            if(v.state.speed>2.5&&Math.hypot(v.state.x-c.body.x,v.state.z-c.body.z)<11){
+              speedFactor=0;break;
+            }
+          }
+        }
       }
     }
     /* okazjonalne przystanki (telefon / witryna) — tylko z dala od gracza */
@@ -2171,6 +2503,7 @@ function setTimeWeather(minutes,weather){
     else m.emissiveIntensity=0.15+2.2*night;
   }
   if(neonLight)neonLight.intensity=18+22*night;
+  for(const m of vehicleLightMats)m.emissiveIntensity=0.12+2.8*night*night;
   if(weatherPts){
     weatherPts.visible=weather==="rain"||weather==="snow";
     weatherPts.material.color.set(weather==="rain"?0xbcd8f5:0xffffff);
@@ -2473,9 +2806,8 @@ function loopBody(now){
       if(p.kind==="ball"){p.mesh.rotation.x=p.spin;p.mesh.rotation.z=p.spin*0.4;}
       else p.mesh.rotation.y=p.spin*0.3;
     }
-    /* tramwaj */
-    tramT+=dt;
-    tram.position.x=-52+((tramT*7.5)%118);
+    /* v8.5: ruch uliczny, sygnalizacja, tramwaje z przystankami */
+    updateTraffic(dt);
     if(water&&water.material.map){water.material.map.offset.y=(t*0.008)%1;
       water.material.map.offset.x=Math.sin(t*0.05)*0.02;}
     if(skyDome)skyDome.material.uniforms.time.value=t;
@@ -2517,7 +2849,7 @@ function loopBody(now){
     camera.position.set(Math.cos(a)*46,17+Math.sin(t*0.2)*3,Math.sin(a)*46);
     camera.lookAt(6,2,0);
     skyDome.position.copy(camera.position);stars.position.copy(camera.position);
-    if(tram){tramT+=dt;tram.position.x=-52+((tramT*7.5)%118);}
+    updateTraffic(dt);
     for(const who of Object.keys(npcs))if(npcs[who].root.visible)animateChar(npcs[who],dt,t);
     updatePedestrians(dt,t);
     updateCulling(dt);
@@ -2571,6 +2903,7 @@ Object.assign(window.G3D,{
   playerPos(){return {x:player.body.x,z:player.body.z,heading:player.heading};},
   restorePos,
   pedestrians:pedestrianInfo,
+  traffic:trafficInfo,
   characters(){const sample=pedestrians.find(p=>p.c.modelRoot);
     return {ready:char3dReady,failed:char3dFailed,
     ped3d:pedestrians.filter(p=>p.c.modelRoot&&p.c.modelRoot.visible).length,
@@ -2588,7 +2921,7 @@ Object.assign(window.G3D,{
       geometries:info?info.memory.geometries:null,textures:info?info.memory.textures:null,
       programs:info&&info.programs?info.programs.length:null,
       pixelRatio:renderer?renderer.getPixelRatio():null,
-      quality:getQuality(),pedestrians:pedestrianInfo(),
+      quality:getQuality(),pedestrians:pedestrianInfo(),traffic:trafficInfo(),
       sceneStats:(()=>{let meshes=0,visible=0,pointLights=0;
         if(scene)scene.traverse(o=>{if(o.isMesh){meshes++;if(o.visible)visible++;}
           if(o.isPointLight)pointLights++;});

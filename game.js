@@ -221,6 +221,54 @@ function normalizeState(state){if(state)S=state;
   else S.pos3d={x:p.x,z:p.z,heading:isFinite(p.heading)?p.heading:0,loc:p.loc||S.loc};
   return S;
 }
+/* v8.5: eksport/import zapisu gry (JSON z wersjonowaniem).
+   Import waliduje plik PRZED podmianą stanu; błędny plik nie rusza
+   bieżącego zapisu, a przed udanym importem zachowujemy kopię
+   bezpieczeństwa poprzedniego stanu. */
+const SAVE_FORMAT="nadia-rytm-miasta-save",SAVE_FORMAT_VERSION=1;
+function exportSave(){
+  capturePos3D();
+  return JSON.stringify({format:SAVE_FORMAT,version:SAVE_FORMAT_VERSION,
+    game:"Nadia: Rytm Miasta 3D",exportedAt:new Date().toISOString(),
+    day:S.day,mode:S.mode,state:S},null,2);
+}
+function validateImportedState(st){
+  if(!st||typeof st!=="object"||Array.isArray(st))return "brak stanu gry w pliku";
+  if(typeof st.day!=="number"||!isFinite(st.day)||st.day<1)return "nieprawidłowy dzień gry";
+  if(typeof st.money!=="number"||!isFinite(st.money))return "nieprawidłowe pieniądze";
+  if(!st.needs||typeof st.needs!=="object"||Array.isArray(st.needs))return "brak potrzeb postaci";
+  if(!st.rel||typeof st.rel!=="object"||Array.isArray(st.rel))return "brak relacji";
+  if(st.loc&&!LOCS[st.loc])return "nieznana lokacja: "+st.loc;
+  if(st.mode&&!MODES[st.mode])return "nieznany tryb gry: "+st.mode;
+  return null;
+}
+function importSave(text){
+  if(typeof text!=="string"||!text.trim())return {ok:false,error:"pusty plik"};
+  if(text.length>3000000)return {ok:false,error:"plik za duży (limit 3 MB)"};
+  let data;
+  try{data=JSON.parse(text);}catch(e){return {ok:false,error:"to nie jest poprawny JSON"};}
+  let st=null;
+  if(data&&data.format===SAVE_FORMAT){
+    if(data.version>SAVE_FORMAT_VERSION)
+      return {ok:false,error:"zapis z nowszej wersji gry (v"+data.version+")"};
+    st=data.state;
+  }else if(data&&typeof data==="object"&&data.day!=null&&data.needs){
+    st=data; /* goły stan z localStorage też przyjmujemy */
+  }else return {ok:false,error:"nie rozpoznaję formatu zapisu Nadii"};
+  const problem=validateImportedState(st);
+  if(problem)return {ok:false,error:problem};
+  /* kopia bezpieczeństwa bieżącego zapisu przed podmianą */
+  try{const cur=localStorage.getItem(SAVE_KEY);
+    if(cur)localStorage.setItem(SAVE_KEY+"-backup-before-import",cur);}catch(e){}
+  S=normalizeState(Object.assign(defaultState(),st));
+  selectedMode=S.mode;saveSettings({mode:S.mode});
+  save();
+  setScene(S.loc||"home","nadia",npcAt(S.loc||"home"));
+  if(S.pos3d&&window.G3D&&window.G3D.restorePos)window.G3D.restorePos(S.pos3d);
+  renderHUD();renderActions();
+  toast("zapis wczytany 💾 dzień "+S.day+" — witaj z powrotem, nadia");
+  return {ok:true,day:S.day,mode:S.mode};
+}
 let toastLater=null,toastTimer=null;
 function toast(t){const el=$("toast");el.textContent=t;el.classList.remove("hidden");
   clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.classList.add("hidden"),3400);}
@@ -342,19 +390,27 @@ document.addEventListener("keydown",e=>{
     if(!$("dialog").classList.contains("hidden")&&$("dlgNext").offsetParent!==null){e.preventDefault();nextLine();}
   }
 });
-/* NPC — kto gdzie o której */
-function npcAt(loc){
-  const h=S.minutes/60;
-  const table={
-    artiaRec:[["julia",8,18]],artia:[["maja",14,20],["oliwia",15,19.5]],
-    cafe:[["basia",11,15],["piotrek",12,14]],park:[["oliwia",9.5,13],["piotrek",16,19]],
-    bulwary:[["piotrek",17,21]],office:[["piotrek",20,24],["piotrek",0,6]],
-    street:[["piotrek",8,10]],locker:[["basia",15,18]],gym:[["oliwia",17,20]],
-    mall:[["basia",13,17]],oldtown:[["maja",12,16]],bridge:[["piotrek",19,22]],
-  };
-  for(const [who,a,b] of (table[loc]||[])) if(h>=a&&h<b) return who;
+/* NPC — kto gdzie o której (v8.5: pełne harmonogramy dnia).
+   Ta sama tabela w sim-core.js (NPC_SCHEDULE) — test smoke pilnuje zgodności.
+   Godziny [od, do) czasu gry; poza planem postać jest „w domu" (niewidoczna). */
+const NPC_SCHEDULE={
+  julia:  [[7.5,8,"cafe"],[8,18,"artiaRec"],[18,20,"mall"],[20,22,"restaurant"]],
+  maja:   [[9,12,"park"],[12,16,"oldtown"],[16,20,"artia"],[20,22,"theatre"]],
+  oliwia: [[8,9.5,"gym"],[9.5,13,"park"],[15,19.5,"artia"],[19.5,21,"bulwary"]],
+  basia:  [[9,11,"shop"],[11,15,"cafe"],[15,18,"locker"],[18,20,"mall"],[20,22,"cinema"]],
+  piotrek:[[8,10,"street"],[12,14,"cafe"],[16,17.5,"park"],[17.5,19.5,"bulwary"],[19.5,22,"bridge"],[22,24,"office"],[0,6,"office"]],
+};
+function npcWhere(who,hour){
+  const h=hour!=null?hour:S.minutes/60;
+  for(const [a,b,loc] of (NPC_SCHEDULE[who]||[])) if(h>=a&&h<b) return loc;
   return null;
 }
+function npcAt(loc){
+  for(const who of Object.keys(NPC_SCHEDULE))
+    if(npcWhere(who)===loc) return who;
+  return null;
+}
+function npcPlan(who){return (NPC_SCHEDULE[who]||[]).map(([a,b,loc])=>({from:a,to:b,loc}));}
 function travelCost(from,to,mode){
   const a=LOCS[from],b=LOCS[to];
   const dist=Math.hypot(a.x-b.x,a.y-b.y);
@@ -1182,7 +1238,8 @@ document.addEventListener("DOMContentLoaded",()=>{
 /* ===== v6: most systemów dla game3d.js ===== */
 window.NADIA={
   get S(){return S;}, LOCS, CHARS, OUTFITS, LOOKS,
-  travel, talkNPC, doHotspot, npcAt, renderActions, renderHUD, renderMess, chatCtx,
+  travel, talkNPC, doHotspot, npcAt, npcWhere, npcPlan, NPC_SCHEDULE,
+  exportSave, importSave, renderActions, renderHUD, renderMess, chatCtx,
   openMap, openWardrobe, openMakeup, openPhone, openShop, performClean, saveParis,
   bubble, toast, say, save, advance, need, sfx, pick, clamp,
   MODES, modeCfg, setMode, showAvailable, loadSettings, saveSettings,
