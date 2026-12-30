@@ -48,3 +48,12 @@ Kenney Mini Characters (CC0, proporcje chibi — odrzucone wizualnie),
 Poly Haven (brak rigowanych ludzi). Nadia i postacie imienne zachowują
 fotorealistyczne sprite'y, bo żaden dostępny model CC0 nie oddaje ich
 wyglądu 1:1.
+
+## v8.5 — pojazdy i sygnalizacja
+
+Samochody, taksówki, autobusy, sygnalizatory i przystanki tramwajowe
+są modelami proceduralnymi budowanymi w kodzie (`game3d.js`) — bez
+zasobów zewnętrznych, więc bez dodatkowych licencji. Wybrano to
+zamiast paczek modeli aut (np. Kenney Car Kit CC0), żeby zachować
+budżet wydajności z v8.2 (kilka meshów na pojazd, wspólne geometrie
+i materiały, lampy sygnalizatorów jako InstancedMesh).

@@ -256,3 +256,37 @@ Etap wg master instruction Piotra (priorytet równy grafice):
   mixery aktualizowane tylko dla widocznych pieszych (dalecy co drugą
   klatkę), limity liczby pieszych wg jakości bez zmian.
   Diagnostyka: `G3D.characters()` i `?perf=1`. Cache-busting `?v=84`.
+
+## v8.5 — miasto i ruch
+
+- **Ruch uliczny**: samochody, taksówki i autobusy (modele proceduralne,
+  bez zasobów zewnętrznych) na poszerzonych ulicach centrum — pasy
+  prawostronne, skręty na skrzyżowaniu, przyspieszanie i hamowanie,
+  odstęp za pojazdem z przodu, hamowanie przed pieszymi i Nadią,
+  reflektory i tylne światła nocą. Liczba aut wg jakości
+  (4/7/11/16), pory dnia i pogody; odległe pojazdy ukryte.
+  Logika czysta w `sim-core.js` (`spawnVehicle`/`stepVehicle`),
+  testowana w Node.
+- **Sygnalizacja świetlna** na skrzyżowaniu centralnym: cykl 37 s
+  (zielone/żółte/czerwone dla osi EW i NS, faza „wszystko czerwone"),
+  sygnalizatory na czterech narożnikach (lampy jako InstancedMesh),
+  przejścia dla pieszych (zebra) przy skrzyżowaniu i zebry
+  niesygnalizowane przy x=±29 / z=±30. Auta i tramwaje respektują
+  światła, piesi czekają na zielone i ustępują autom na zebrach.
+- **Tramwaje w obu kierunkach** z przystankami (znaki, wiaty, ławki):
+  zatrzymują się na przystankach x=-26 i x=18, respektują światła
+  i hamują przed postacią na torach.
+- **Harmonogramy NPC**: pełne plany dnia Julii, Mai, Oliwii, Basi
+  i Piotrka (praca w Artii, kawiarnia, park, bulwary, teatr, kino…)
+  w jednej tabeli (`NPC_SCHEDULE` w `game.js` i `sim-core.js`,
+  zgodność pilnuje test). Aktywności w świecie: taniec/trening
+  w Artii i na siłowni, siedzenie w kawiarni, spacery.
+- **Eksport/import zapisu gry** w ustawieniach telefonu: pobranie
+  pliku JSON (format z wersjonowaniem) i wczytanie zapisu z pliku.
+  Import waliduje plik przed podmianą stanu — błędny plik nie rusza
+  bieżącego zapisu, a przed udanym importem zachowywana jest kopia
+  bezpieczeństwa poprzedniego stanu.
+- Testy: smoke 188/188, headless Chromium desktop+mobile (ruch,
+  światła, tramwaje na przystankach, eksport/import, harmonogramy),
+  brak błędów konsoli. Diagnostyka: `G3D.traffic()` i `?perf=1`.
+  Cache-busting `?v=85`.

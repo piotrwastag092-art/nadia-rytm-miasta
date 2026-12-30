@@ -98,8 +98,9 @@ Po naprawie wydajności (v8.2) obowiązuje kolejność:
    lepiej (Quaternius = stroje superhero, Kenney Mini = chibi);
    modele imienne z mimiką pozostają celem, gdy pojawi się odpowiedni
    zasób albo własny model.
-3. **Miasto/ruch** — ruch uliczny, sygnalizacja, NPC z harmonogramami,
-   fasady/witryny, mokry asfalt (etapy 3 i 5 niżej).
+3. **Miasto/ruch** ✅ v8.5 — ruch uliczny, sygnalizacja, NPC
+   z harmonogramami, tramwaje z przystankami, eksport/import zapisu;
+   fasady/witryny i mokry asfalt nadal w etapie 3 niżej.
 4. **FREEPLAY** rozwijany etapami (pojazdy, wnętrza, aktywności),
    zapis z wersjonowaniem/migracjami i eksportem/importem bez utraty
    zapisów gracza.
@@ -128,13 +129,22 @@ Po naprawie wydajności (v8.2) obowiązuje kolejność:
   ubrania/włosy z fizyką, IK stóp — wymaga modelu oddającego tożsamość
   (własny model lub lepszy zasób CC0) w kolejnym etapie.
 
-## Etap 5 — żyjące miasto
+## Etap 5 — żyjące miasto (ukończony 2026-12-30, v8.5)
 
-- Piesi przechodnie (proste harmonogramy, rozmowy, ławki, telefony),
-  rowerzyści; gęstość zależna od jakości i pory dnia.
-- Ruch uliczny: samochody i autobusy na trasach, sygnalizacja świetlna,
-  skrzyżowania, piesi na pasach; tramwaj z przystankami.
-- Pogoda dynamiczna: zachmurzenie, wiatr, mokre nawierzchnie, kałuże;
+- [x] Ruch uliczny: samochody, taksówki i autobusy (modele proceduralne,
+  logika w `sim-core.js`), pasy prawostronne na poszerzonych ulicach,
+  skręty na skrzyżowaniu, hamowanie przed światłami/pieszymi/pojazdem
+  z przodu, reflektory nocą, gęstość wg jakości/pory/pogody.
+- [x] Sygnalizacja świetlna na skrzyżowaniu centralnym (cykl 37 s,
+  sygnalizatory piesze, zebry przy skrzyżowaniu i niesygnalizowane);
+  piesi czekają na zielone i ustępują autom.
+- [x] Tramwaje w obu kierunkach z przystankami (x=-26, x=18), wiatami
+  i hamowaniem przed postacią na torach.
+- [x] Harmonogramy NPC: pełne plany dnia pięciu postaci
+  (`NPC_SCHEDULE`, aktywności taniec/trening/siedzenie/spacer).
+- [x] Eksport/import zapisu gry (JSON z wersjonowaniem, walidacja,
+  kopia bezpieczeństwa przed importem) w ustawieniach telefonu.
+- [ ] Rowerzyści; pogoda dynamiczna (mokre nawierzchnie, kałuże);
   dźwięk miasta (CC0): ruch, tramwaj, deszcz, kroki.
 
 ## Etap 6 — FREEPLAY i aktywności

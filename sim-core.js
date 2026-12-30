@@ -154,10 +154,11 @@ export function groundHeightAt(x,z,bridge,stage){
    świata game3d.js): chodniki wzdłuż głównych ulic, bulwary, park,
    Stare Miasto i Łazienki. Czysta matematyka — testowalna w Node. */
 export const PED_ROUTES=[
-  /* chodniki wzdłuż ulicy poziomej (z=±5.6, poza torami tramwajowymi) */
-  [[-28,5.6],[30,5.6],[30,-5.6],[-28,-5.6]],
-  /* chodniki wzdłuż ulicy pionowej (x=±5.6) */
-  [[5.6,-30],[5.6,30],[-5.6,30],[-5.6,-30]],
+  /* chodniki wzdłuż ulicy poziomej (z=±7.4; v8.5 ulica poszerzona,
+     pasy aut z=±5, tory tramwajowe z=±2.1) */
+  [[-28,7.4],[30,7.4],[30,-7.4],[-28,-7.4]],
+  /* chodniki wzdłuż ulicy pionowej (x=±7.4) */
+  [[7.4,-30],[7.4,30],[-7.4,30],[-7.4,-30]],
   /* bulwary nad Wisłą (promenada x≈55–58, poza ławkami i barierką) */
   [[58.4,-38],[58.4,38],[54.8,38],[54.8,-38]],
   /* park: alejki wokół fontanny */
@@ -219,4 +220,231 @@ export function validatePos3D(pos){
   heading=angleDelta(0,heading);
   const loc=(typeof pos.loc==="string"&&pos.loc)?pos.loc:null;
   return {x,z,heading,loc};
+}
+
+/* ---------- v8.5: ruch uliczny i sygnalizacja ----------
+   Miasto ma dwie główne ulice przecinające się w (0,0): poziomą (oś EW,
+   z=0, tory tramwajowe z=±2.1, pasy aut z=±5) i pionową (oś NS, x=0,
+   pasy x=±5). Ruch prawostronny. Czysta matematyka — testowalna w Node;
+   game3d.js buduje tylko modele i woła stepVehicle/stepTram. */
+export const TRAFFIC_COUNTS={low:4,medium:7,high:11,ultra:16};
+export function trafficCountForPreset(name){
+  return TRAFFIC_COUNTS[name]!=null?TRAFFIC_COUNTS[name]:TRAFFIC_COUNTS.medium;
+}
+/* Cykl sygnalizacji skrzyżowania centralnego (37 s):
+   EW zielone 14 → żółte 3 → wszystko czerwone 1,5 → NS zielone 14 →
+   żółte 3 → wszystko czerwone 1,5. Piesi przechodzą przez oś, która ma
+   czerwone (pedCrossEW = przejście przez ulicę poziomą). */
+export const LIGHT_CYCLE=37;
+export function lightStateAt(t){
+  const c=((t%LIGHT_CYCLE)+LIGHT_CYCLE)%LIGHT_CYCLE;
+  let ew,ns;
+  if(c<14){ew="green";ns="red";}
+  else if(c<17){ew="yellow";ns="red";}
+  else if(c<18.5){ew="red";ns="red";}
+  else if(c<32.5){ew="red";ns="green";}
+  else if(c<35.5){ew="red";ns="yellow";}
+  else{ew="red";ns="red";}
+  return {ew,ns,pedCrossEW:ew==="red",pedCrossNS:ns==="red",phase:c};
+}
+/* Podejścia do skrzyżowania: 0=wschód (jedzie +x), 1=północ (-z),
+   2=zachód (-x), 3=południe (+z). Trasy definiujemy lokalnie dla
+   podejścia 0 (pas z=+5, ruch prawostronny) i obracamy o k·90°. */
+const APPROACH_ROT=[
+  (x,z)=>[x,z],
+  (x,z)=>[z,-x],
+  (x,z)=>[-x,-z],
+  (x,z)=>[-z,x],
+];
+export function vehicleRoute(approach,turn){
+  const far=(approach%2===0)?58:50; /* EW dłuższa niż NS */
+  let local;
+  if(turn==="right")
+    local=[[-far,5],[-11,5],[-7.2,5.5],[-5.4,7.4],[-5,11],[-5,50]];
+  else if(turn==="left")
+    local=[[-far,5],[-11,5],[-4,3.6],[1.6,0.6],[4.4,-3.2],[5,-9],[5,-50]];
+  else
+    local=[[-far,5],[-11,5],[11,5],[far,5]];
+  const rot=APPROACH_ROT[approach&3];
+  return local.map(([x,z])=>{const [rx,rz]=rot(x,z);return {x:rx,z:rz};});
+}
+/* Nowy pojazd: approach 0..3, turn straight/right/left, kind car/bus.
+   rng wstrzykiwalny dla testów deterministycznych. */
+export function spawnVehicle(opts={}){
+  const rng=opts.rng||Math.random;
+  const approach=opts.approach!=null?opts.approach:Math.floor(rng()*4);
+  const kind=opts.kind||(rng()<0.14?"bus":"car");
+  const turn=kind==="bus"?"straight":
+    (opts.turn||(rng()<0.55?"straight":rng()<0.55?"right":"left"));
+  const route=vehicleRoute(approach,turn);
+  const start=route[0],next=route[1];
+  const rot=APPROACH_ROT[approach&3];
+  const [sx,sz]=rot(-8.8,5); /* linia zatrzymania przed przejściem */
+  return {
+    kind,approach,turn,axis:(approach%2===0)?"ew":"ns",
+    x:start.x,z:start.z,
+    heading:Math.atan2(next.x-start.x,next.z-start.z),
+    dirX:Math.sign(next.x-start.x),dirZ:Math.sign(next.z-start.z),
+    speed:opts.speed!=null?opts.speed:5+rng()*3,
+    cruise:kind==="bus"?6.5+rng()*1.5:7.5+rng()*3.5, /* m/s ≈ 23–40 km/h */
+    length:kind==="bus"?9.2:4.3,width:kind==="bus"?2.3:1.85,
+    route,wp:1,stopX:sx,stopZ:sz,passedStop:false,done:false,
+    color:opts.color!=null?opts.color:Math.floor(rng()*8),
+    brake:0,waitT:0,
+  };
+}
+/* Krok pojazdu. ctx: {light:{ew,ns}, obstacles:[{x,z,r}] (gracz/piesi),
+   others:[pojazdy]}. Hamuje przed czerwonym/żółtym, przed pojazdem
+   z przodu i przed pieszym/graczem na drodze; skręca po waypointach. */
+export function stepVehicle(v,dt,ctx={}){
+  if(v.done)return v;
+  const fx=Math.sin(v.heading),fz=Math.cos(v.heading);
+  let target=v.cruise;
+  /* sygnalizacja: zatrzymaj się przed linią, dopóki oś nie ma zielonego */
+  const light=ctx.light?ctx.light[v.axis]:"green";
+  if(!v.passedStop){
+    const along=(v.stopX-v.x)*v.dirX+(v.stopZ-v.z)*v.dirZ;
+    if(along<-1.5)v.passedStop=true;
+    else if(light!=="green"&&along<26){
+      /* żółte tuż przed linią: jedź dalej, nie hamuj gwałtownie */
+      if(!(light==="yellow"&&along<4))
+        target=Math.min(target,clamp((along-2.6)*0.5,0,v.cruise));
+    }
+  }
+  /* pojazd z przodu na tym samym pasie/trasię */
+  for(const o of (ctx.others||[])){
+    if(o===v||o.done)continue;
+    const dx=o.x-v.x,dz=o.z-v.z;
+    const ahead=dx*fx+dz*fz;
+    if(ahead<=0)continue;
+    const lateral=Math.abs(dx*fz-dz*fx);
+    const gap=ahead-(v.length+o.length)/2;
+    if(lateral<1.7&&gap<11)
+      target=Math.min(target,clamp((gap-2.2)*0.75,0,Math.max(o.speed,0)+0.4));
+  }
+  /* piesi/gracz na drodze */
+  for(const o of (ctx.obstacles||[])){
+    const dx=o.x-v.x,dz=o.z-v.z;
+    const ahead=dx*fx+dz*fz;
+    if(ahead<-0.5)continue;
+    const lateral=Math.abs(dx*fz-dz*fx);
+    const dist=Math.hypot(dx,dz);
+    if(lateral<1.55+(o.r||0.35)&&dist<10.5)
+      target=Math.min(target,clamp((dist-3.4)*0.72,0,v.cruise));
+  }
+  /* skręt: zwolnij, gdy trasa wymaga mocnej zmiany kierunku */
+  let wp=v.route[v.wp];
+  if(wp){
+    const want=Math.atan2(wp.x-v.x,wp.z-v.z);
+    const bend=Math.abs(angleDelta(v.heading,want));
+    if(bend>0.35)target=Math.min(target,2.9);
+    else if(bend>0.15)target=Math.min(target,4.6);
+  }
+  const dv=target-v.speed;
+  const accel=dv>0?2.1:6.0; /* przyspieszenie / hamowanie m/s² */
+  v.brake=dv<-0.4?1:0;
+  v.speed+=clamp(dv,-accel*dt,accel*dt);
+  if(v.speed<0.02&&target<0.02){v.speed=0;v.waitT+=dt;}else v.waitT=0;
+  if(wp){
+    /* pure pursuit: celuj w punkt trasy przed sobą (lookahead rośnie
+       z prędkością), waypoint zaliczaj też po minięciu jego płaszczyzny —
+       inaczej auto przy prędkości okrąża waypoint zamiast skręcić */
+    let tx=wp.x,tz=wp.z,look=clamp(v.speed*0.85,2.6,8.5),idx=v.wp;
+    let px=v.x,pz=v.z;
+    while(idx<v.route.length&&look>0){
+      const p=v.route[idx],seg=Math.hypot(p.x-px,p.z-pz);
+      if(seg>=look){tx=px+(p.x-px)*look/seg;tz=pz+(p.z-pz)*look/seg;look=0;}
+      else{look-=seg;px=p.x;pz=p.z;tx=p.x;tz=p.z;idx++;}
+    }
+    const want=Math.atan2(tx-v.x,tz-v.z);
+    const rate=clamp(1.25-v.speed*0.06,0.5,1.25);
+    v.heading=angleDelta(0,turnToward(v.heading,want,rate*dt));
+    const prev=v.route[v.wp-1]||wp;
+    const segDx=wp.x-prev.x,segDz=wp.z-prev.z;
+    const passed=(wp.x-v.x)*segDx+(wp.z-v.z)*segDz<0;
+    if(Math.hypot(wp.x-v.x,wp.z-v.z)<2.3||passed)v.wp++;
+  }
+  v.x+=Math.sin(v.heading)*v.speed*dt;
+  v.z+=Math.cos(v.heading)*v.speed*dt;
+  if(v.wp>=v.route.length)v.done=true;
+  return v;
+}
+/* Tramwaj na torach z=±2.1: przystanki, sygnalizacja EW, hamowanie
+   przed postacią na torach. dir=+1 jedzie na wschód (z=+2.1),
+   dir=-1 na zachód (z=-2.1). Zawraca na krańcach x=±54. */
+export const TRAM_STOPS=[-26,18];
+export function makeTram(dir){
+  return {dir,x:dir>0?-54:54,z:dir>0?2.1:-2.1,speed:0,cruise:8.5,
+    dwell:0,nextStop:0,length:11};
+}
+export function stepTram(tr,dt,ctx={}){
+  const stops=tr.dir>0?TRAM_STOPS:TRAM_STOPS.slice().reverse();
+  let target=tr.cruise;
+  if(tr.dwell>0){
+    tr.dwell-=dt;target=0;
+    if(tr.dwell<=0)tr.nextStop++;
+  }else{
+    const stopX=stops[tr.nextStop];
+    if(stopX!=null){
+      const dist=(stopX-tr.x)*tr.dir;
+      if(dist<-2)tr.nextStop++;
+      else if(dist<30){
+        target=Math.min(target,clamp(dist*0.42,0,tr.cruise));
+        if(dist<0.5&&tr.speed<0.25){tr.dwell=4;target=0;}
+      }
+    }
+    /* skrzyżowanie: tramwaj respektuje światła osi EW */
+    const light=ctx.light?ctx.light.ew:"green";
+    const toCross=(-8.8*tr.dir-tr.x)*tr.dir;
+    if(light!=="green"&&toCross>0&&toCross<30&&
+       !(light==="yellow"&&toCross<5))
+      target=Math.min(target,clamp((toCross-4)*0.45,0,tr.cruise));
+    /* postać na torach */
+    for(const o of (ctx.obstacles||[])){
+      const ahead=(o.x-tr.x)*tr.dir;
+      if(ahead>0&&ahead<16&&Math.abs(o.z-tr.z)<1.7)
+        target=Math.min(target,clamp((ahead-7.5)*0.6,0,tr.cruise));
+    }
+  }
+  const dv=target-tr.speed;
+  tr.speed+=clamp(dv,-3.4*dt,1.5*dt);
+  if(tr.speed<0.02&&target<0.02)tr.speed=0;
+  tr.x+=tr.dir*tr.speed*dt;
+  if(tr.x>56){tr.dir=-1;tr.z=-2.1;tr.nextStop=0;tr.speed=0;}
+  if(tr.x<-56){tr.dir=1;tr.z=2.1;tr.nextStop=0;tr.speed=0;}
+  return tr;
+}
+
+/* ---------- v8.5: harmonogramy NPC ----------
+   Jedno źródło prawdy o tym, kto gdzie jest o której godzinie.
+   game.js (npcAt) i game3d.js (kotwice NPC) czytają tę samą tabelę
+   przez most window.NADIA / import. Godziny [od, do) czasu gry. */
+export const NPC_SCHEDULE={
+  julia:  [[7.5,8,"cafe"],[8,18,"artiaRec"],[18,20,"mall"],[20,22,"restaurant"]],
+  maja:   [[9,12,"park"],[12,16,"oldtown"],[16,20,"artia"],[20,22,"theatre"]],
+  oliwia: [[8,9.5,"gym"],[9.5,13,"park"],[15,19.5,"artia"],[19.5,21,"bulwary"]],
+  basia:  [[9,11,"shop"],[11,15,"cafe"],[15,18,"locker"],[18,20,"mall"],[20,22,"cinema"]],
+  piotrek:[[8,10,"street"],[12,14,"cafe"],[16,17.5,"park"],[17.5,19.5,"bulwary"],[19.5,22,"bridge"],[22,24,"office"],[0,6,"office"]],
+};
+export function npcLocationAt(who,hour){
+  const plan=NPC_SCHEDULE[who]||[];
+  for(const [a,b,loc] of plan)if(hour>=a&&hour<b)return loc;
+  return null;
+}
+export function npcAtLocation(loc,hour){
+  for(const who of Object.keys(NPC_SCHEDULE))
+    if(npcLocationAt(who,hour)===loc)return who;
+  return null;
+}
+/* Co NPC robi w danym miejscu (animacja/reakcja w świecie 3D). */
+export function npcActivityAt(who,loc){
+  if(!loc)return "home";
+  if(loc==="artia"||loc==="locker")return "dance";
+  if(loc==="artiaRec"||loc==="office")return "work";
+  if(loc==="cafe"||loc==="restaurant")return "sit";
+  if(loc==="park"||loc==="bulwary"||loc==="bridge"||loc==="oldtown")return "walk";
+  if(loc==="gym")return "train";
+  if(loc==="mall"||loc==="shop")return "shop";
+  if(loc==="cinema"||loc==="theatre")return "watch";
+  return "idle";
 }
